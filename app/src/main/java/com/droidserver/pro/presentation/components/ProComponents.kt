@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,7 +46,6 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.droidserver.pro.presentation.theme.BorderDark
 import com.droidserver.pro.presentation.theme.BorderSubtleDark
 import com.droidserver.pro.presentation.theme.CanvasDark
-import com.droidserver.pro.presentation.theme.EmeraldActive
 import com.droidserver.pro.presentation.theme.SkyAccent
 import com.droidserver.pro.presentation.theme.SurfaceDark
 import com.droidserver.pro.presentation.theme.SurfaceElevatedDark
@@ -273,52 +273,113 @@ fun proSwitchColors(activeColor: Color = SkyAccent): SwitchColors = SwitchDefaul
 
 /**
  * Marque pixelisée Nocturne : deux flèches de transfert (montée émeraude / descente cyan)
- * dessinées sur une grille 16×16, identique à l'icône de l'application.
+ * composées de 136 petits cubes 3D sur une grille 20×20, identiques à l'icône de l'application.
+ * Chaque cube possède une tranche sombre, une face colorée et un reflet clair en haut à gauche.
  */
 @Composable
 fun PixelLogo(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp
 ) {
-    val emeraldCells = remember {
+    val upCells = remember {
         buildList {
-            add(4 to 1); add(3 to 2); add(5 to 2); add(2 to 3); add(6 to 3); add(1 to 4); add(7 to 4)
-            for (y in 5..13) { add(3 to y); add(4 to y); add(5 to y) }
+            // Tête de la flèche montante (colonnes 1..8, rangées 1..4)
+            for (dr in 0..3) {
+                for (dc in 0..7) {
+                    if (dc in (3 - dr)..(4 + dr)) add((1 + dc) to (1 + dr))
+                }
+            }
+            // Hampe (colonnes 3..6, rangées 5..16)
+            for (r in 5..16) {
+                for (dc in 2..5) add((1 + dc) to r)
+            }
         }
     }
-    val cyanCells = remember {
+    val downCells = remember {
         buildList {
-            for (y in 2..10) { add(11 to y); add(12 to y); add(13 to y) }
-            add(9 to 11); add(10 to 11); add(11 to 11); add(12 to 11); add(13 to 11); add(14 to 11); add(15 to 11)
-            add(10 to 12); add(11 to 12); add(12 to 12); add(13 to 12); add(14 to 12)
-            add(11 to 13); add(12 to 13); add(13 to 13)
+            // Hampe (colonnes 13..16, rangées 3..14)
+            for (r in 3..14) {
+                for (dc in 2..5) add((11 + dc) to r)
+            }
+            // Tête de la flèche descendante (colonnes 11..18, rangées 15..18)
+            for (dr in 0..3) {
+                for (dc in 0..7) {
+                    if (dc in dr..(7 - dr)) add((11 + dc) to (15 + dr))
+                }
+            }
         }
     }
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF050607))
+            .background(CanvasDark)
             .border(1.dp, BorderDark, RoundedCornerShape(9.dp))
-            .padding(5.dp),
+            .padding(4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(size - 10.dp)) {
-            val cell = this.size.width / 16f
-            emeraldCells.forEach { (x, y) ->
-                drawRect(
-                    color = EmeraldActive,
-                    topLeft = Offset(x * cell, y * cell),
-                    size = Size(cell + 0.3f, cell + 0.3f)
-                )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cell = this.size.minDimension / 20f
+            val cube = cell * (2.2f / 2.8f)
+            val face = cube * 0.84f
+            val glint = cube * 0.26f
+
+            fun drawCubeArrow(
+                cells: List<Pair<Int, Int>>,
+                shadow: Color,
+                main: Color,
+                bright: Color,
+                deep: Color,
+                highlight: Color
+            ) {
+                // Tranche sombre (bas / droite) de chaque cube
+                cells.forEach { (col, row) ->
+                    drawRect(
+                        color = shadow,
+                        topLeft = Offset(col * cell, row * cell),
+                        size = Size(cube, cube)
+                    )
+                }
+                // Face colorée avec variation de teinte déterministe (mosaïque)
+                cells.forEach { (col, row) ->
+                    val body = when ((col * 7 + row * 13) % 5) {
+                        0 -> bright
+                        1 -> deep
+                        else -> main
+                    }
+                    drawRect(
+                        color = body,
+                        topLeft = Offset(col * cell, row * cell),
+                        size = Size(face, face)
+                    )
+                }
+                // Reflet clair en haut à gauche
+                cells.forEach { (col, row) ->
+                    drawRect(
+                        color = highlight,
+                        topLeft = Offset(col * cell, row * cell),
+                        size = Size(glint, glint),
+                        alpha = 0.88f
+                    )
+                }
             }
-            cyanCells.forEach { (x, y) ->
-                drawRect(
-                    color = SkyAccent,
-                    topLeft = Offset(x * cell, y * cell),
-                    size = Size(cell + 0.3f, cell + 0.3f)
-                )
-            }
+
+            drawCubeArrow(
+                cells = upCells,
+                shadow = Color(0xFF0A6B55),
+                main = Color(0xFF34D399),
+                bright = Color(0xFF6EE7B7),
+                deep = Color(0xFF10B981),
+                highlight = Color(0xFFA7F3D0)
+            )
+            drawCubeArrow(
+                cells = downCells,
+                shadow = Color(0xFF0B5E82),
+                main = Color(0xFF38BDF8),
+                bright = Color(0xFF7DD3FC),
+                deep = Color(0xFF0EA5E9),
+                highlight = Color(0xFFBAE6FD)
+            )
         }
     }
 }
