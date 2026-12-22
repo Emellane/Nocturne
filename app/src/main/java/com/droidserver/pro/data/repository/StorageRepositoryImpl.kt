@@ -1,0 +1,191 @@
+package com.droidserver.pro.data.repository
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import com.droidserver.pro.data.storage.SafTreeResolver
+import com.droidserver.pro.domain.repository.SafEntryInfo
+import com.droidserver.pro.domain.repository.ServerConfigRepository
+import com.droidserver.pro.domain.repository.StorageRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class StorageRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val configRepository: ServerConfigRepository,
+    private val safResolver: SafTreeResolver
+) : StorageRepository {
+
+    override fun hasValidSharedFolder(): Boolean {
+        val uri = configRepository.configFlow.value.sharedFolderUri
+        return safResolver.getRootMeta(uri) != null
+    }
+
+    override fun persistTreePermission(uri: Uri): Result<String> {
+        return runCatching {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, flags)
+            safResolver.invalidateAllCaches()
+            val rootMeta = safResolver.getRootMeta(uri.toString())
+                ?: error("Impossible de lire le dossier sélectionné via SAF.")
+            val displayName = rootMeta.name.ifBlank { uri.lastPathSegment ?: "Dossier SAF" }
+            runBlocking {
+                configRepository.updateConfig {
+                    it.copy(sharedFolderUri = uri.toString(), sharedFolderName = displayName)
+                }
+            }
+            displayName
+        }
+    }
+
+    override fun listSharedRootEntries(relativePath: String): Result<List<SafEntryInfo>> {
+        return runCatching {
+            val uri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            val children = safResolver.listChildrenMeta(uri, relativePath, forceRefresh = true)
+                ?: error("Dossier introuvable : $relativePath")
+
+            children
+                .map { child ->
+                    SafEntryInfo(
+                        name = child.name,
+                        virtualPath = child.virtualPath,
+                        uri = child.uri,
+                        mimeType = child.mimeType,
+                        isDirectory = child.isDirectory,
+                        sizeBytes = if (child.isDirectory) 0L else child.sizeBytes,
+                        lastModifiedMillis = child.lastModifiedMillis,
+                        canWrite = child.canWrite
+                    )
+                }
+                .sortedWith(compareByDescending<SafEntryInfo> { it.isDirectory }.thenBy { it.name.lowercase() })
+        }
+    }
+
+    override fun getSharedFolderDisplayName(): String {
+        return configRepository.configFlow.value.sharedFolderName
+    }
+
+    override fun createFolder(parentPath: String, folderName: String): Result<Unit> {
+        return runCatching {
+            val cleanName = sanitizeFileName(folderName)
+                ?: error("Nom de dossier invalide.")
+            val rootUri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            val targetPath = joinVirtualPath(parentPath, cleanName)
+            safResolver.createDirectory(rootUri, targetPath)
+                ?: error("Impossible de créer le dossier « $cleanName ».")
+        }
+    }
+
+    override fun renameEntry(virtualPath: String, newName: String): Result<Unit> {
+        return runCatching {
+            val cleanName = sanitizeFileName(newName)
+                ?: error("Nouveau nom invalide.")
+            val rootUri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            val segments = safResolver.normalizeSegments(virtualPath)
+            if (segments.isEmpty()) error("Impossible de renommer la racine.")
+            val parentPath = safResolver.toNormalizedString(segments.dropLast(1))
+            val targetPath = joinVirtualPath(parentPath, cleanName)
+            if (!safResolver.renameOrMove(rootUri, virtualPath, targetPath)) {
+                error("Impossible de renommer en « $cleanName ».")
+            }
+        }
+    }
+
+    override fun deleteEntry(virtualPath: String): Result<Unit> {
+        return runCatching {
+            val rootUri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            if (!safResolver.delete(rootUri, virtualPath)) {
+                error("Suppression refusée par le système de fichiers Android.")
+            }
+        }
+    }
+
+    override fun deleteEntries(virtualPaths: Collection<String>): Result<Int> {
+        return runCatching {
+            val rootUri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            var deletedCount = 0
+            virtualPaths.forEach { path ->
+                if (safResolver.delete(rootUri, path)) {
+                    deletedCount++
+                }
+            }
+            if (deletedCount == 0 && virtualPaths.isNotEmpty()) {
+                error("Aucun élément n'a pu être supprimé.")
+            }
+            deletedCount
+        }
+    }
+
+    override fun importFilesFromUris(targetDirPath: String, sourceUris: List<Uri>): Result<Int> {
+        return runCatching {
+            val rootUri = configRepository.configFlow.value.sharedFolderUri
+                ?: error("Aucun dossier partagé sélectionné.")
+            var imported = 0
+            for (srcUri in sourceUris) {
+                val displayName = resolveDisplayName(srcUri) ?: "fichier_${System.currentTimeMillis()}"
+                val cleanName = sanitizeFileName(displayName) ?: "fichier_${System.currentTimeMillis()}"
+                val mimeType = context.contentResolver.getType(srcUri) ?: "application/octet-stream"
+                val targetPath = joinVirtualPath(targetDirPath, cleanName)
+                val targetMeta = safResolver.createOrOpenFileForWrite(rootUri, targetPath, mimeType)
+                    ?: continue
+                val copied = runCatching {
+                    context.contentResolver.openInputStream(srcUri)?.use { input ->
+                        safResolver.openWriteStream(targetMeta, append = false).use { output ->
+                            input.copyTo(output, bufferSize = 64 * 1024)
+                        }
+                    } ?: error("Flux source illisible")
+                }.isSuccess
+                if (copied) {
+                    safResolver.invalidatePathAndParent(rootUri, targetPath)
+                    imported++
+                } else {
+                    safResolver.delete(rootUri, targetPath)
+                }
+            }
+            if (imported == 0 && sourceUris.isNotEmpty()) {
+                error("Aucun fichier n'a pu être importé.")
+            }
+            imported
+        }
+    }
+
+    override fun resolveEntryUri(virtualPath: String): Pair<Uri, String?>? {
+        val rootUri = configRepository.configFlow.value.sharedFolderUri ?: return null
+        val meta = safResolver.resolveMeta(rootUri, virtualPath) ?: return null
+        return meta.uri to meta.mimeType
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && !cursor.isNull(idx)) cursor.getString(idx) else null
+                } else {
+                    null
+                }
+            }
+        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+    }
+
+    private fun joinVirtualPath(parentPath: String, childName: String): String {
+        val normParent = safResolver.toNormalizedString(safResolver.normalizeSegments(parentPath))
+        return if (normParent == "/") "/$childName" else "$normParent/$childName"
+    }
+
+    private fun sanitizeFileName(raw: String): String? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty() || trimmed == "." || trimmed == "..") return null
+        if (trimmed.contains('/') || trimmed.contains('\\')) return null
+        return trimmed
+    }
+}

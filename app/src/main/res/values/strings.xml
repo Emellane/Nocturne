@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Nocturne</string>
+    <string name="notification_channel_name">Serveur de fichiers actif</string>
+    <string name="notification_channel_desc">Maintient les serveurs SFTP, FTPS et FTP actifs en arrière-plan</string>
+    <string name="action_stop_server">Arrêter le serveur</string>
+    <string name="quick_tile_label">Nocturne</string>
+</resources>
