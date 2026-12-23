@@ -9,10 +9,12 @@ import com.droidserver.pro.domain.model.FtpsMode
 import com.droidserver.pro.domain.model.ServerConfig
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,9 +30,13 @@ class ServerConfigRepositoryImpl @Inject constructor(
     override val configFlow: StateFlow<ServerConfig> = _configFlow.asStateFlow()
 
     override suspend fun updateConfig(transform: (ServerConfig) -> ServerConfig) {
-        synchronized(persistLock) {
-            val updated = _configFlow.updateAndGet(transform)
-            saveToPrefs(updated)
+        // Le chiffrement EncryptedSharedPreferences (Tink/Keystore) est coûteux :
+        // il ne doit jamais s'exécuter sur le thread principal de l'UI.
+        withContext(Dispatchers.IO) {
+            synchronized(persistLock) {
+                val updated = _configFlow.updateAndGet(transform)
+                saveToPrefs(updated)
+            }
         }
     }
 

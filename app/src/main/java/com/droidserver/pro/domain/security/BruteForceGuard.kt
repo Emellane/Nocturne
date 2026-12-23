@@ -5,7 +5,7 @@ import com.droidserver.pro.domain.model.ProtocolType
 import com.droidserver.pro.domain.model.ServerLogEntry
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.domain.repository.ServerTelemetryRepository
-import java.util.UUID
+import com.droidserver.pro.domain.model.EventIdGenerator
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -78,7 +78,7 @@ class BruteForceGuard @Inject constructor(
 
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = nowMillis,
                 level = level,
                 protocol = protocol,
@@ -93,7 +93,7 @@ class BruteForceGuard @Inject constructor(
         attemptsByIp.remove(normalizedIp)
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = LogLevel.INFO,
                 protocol = protocol,

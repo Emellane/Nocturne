@@ -8,8 +8,8 @@ import com.droidserver.pro.data.security.AndroidKeystoreCryptoManager
 import com.droidserver.pro.domain.model.AccessMode
 import com.droidserver.pro.domain.model.FtpsMode
 import com.droidserver.pro.domain.model.ServerConfig
+import com.droidserver.pro.domain.model.ServerLifecycleStatus
 import com.droidserver.pro.domain.model.ServerLogEntry
-import com.droidserver.pro.domain.model.ServerRuntimeState
 import com.droidserver.pro.domain.model.SshAuthorizedKey
 import com.droidserver.pro.domain.model.TransferRecord
 import com.droidserver.pro.domain.repository.CredentialRepository
@@ -26,14 +26,38 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/**
+ * Partie stable de l'état runtime : ne change qu'aux transitions de cycle de vie,
+ * changements d'IP ou erreurs. Les débits/connexions temps réel (mis à jour chaque
+ * seconde) sont exposés séparément par [LiveTelemetryUi].
+ */
+data class RuntimeUi(
+    val status: ServerLifecycleStatus = ServerLifecycleStatus.STOPPED,
+    val localIpAddress: String = "127.0.0.1",
+    val sftpActive: Boolean = false,
+    val ftpsActive: Boolean = false,
+    val ftpActive: Boolean = false,
+    val lastError: String? = null
+)
+
+/** Télémétrie volatile (1 Hz max) consommée uniquement par les petits composables dédiés. */
+data class LiveTelemetryUi(
+    val activeConnections: Int = 0,
+    val uploadBytesPerSecond: Long = 0L,
+    val downloadBytesPerSecond: Long = 0L,
+    val totalBytesTransferred: Long = 0L
+)
+
 data class MainUiState(
     val config: ServerConfig = ServerConfig(),
-    val runtime: ServerRuntimeState = ServerRuntimeState(),
+    val runtime: RuntimeUi = RuntimeUi(),
     val username: String = "android",
     val hasPasswordConfigured: Boolean = false,
     val authorizedKeys: List<SshAuthorizedKey> = emptyList(),
@@ -64,9 +88,42 @@ class MainViewModel @Inject constructor(
     private val ftpWarningDialogFlow = MutableStateFlow(false)
     private val fingerprintFlow = MutableStateFlow("")
 
+    private val stableRuntimeFlow = telemetryRepository.runtimeState
+        .map { runtime ->
+            RuntimeUi(
+                status = runtime.status,
+                localIpAddress = runtime.localIpAddress,
+                sftpActive = runtime.sftpStatus.active,
+                ftpsActive = runtime.ftpsStatus.active,
+                ftpActive = runtime.ftpStatus.active,
+                lastError = runtime.lastError
+            )
+        }
+        .distinctUntilChanged()
+
+    /**
+     * Flux séparé pour les compteurs temps réel : ses émissions (débits chaque seconde)
+     * n'invalident plus le [MainUiState] ni les écrans qui n'affichent pas ces valeurs.
+     */
+    val liveTelemetry: StateFlow<LiveTelemetryUi> = telemetryRepository.runtimeState
+        .map { runtime ->
+            LiveTelemetryUi(
+                activeConnections = runtime.activeConnections,
+                uploadBytesPerSecond = runtime.uploadBytesPerSecond,
+                downloadBytesPerSecond = runtime.downloadBytesPerSecond,
+                totalBytesTransferred = runtime.totalBytesTransferred
+            )
+        }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = LiveTelemetryUi()
+        )
+
     val uiState: StateFlow<MainUiState> = combine(
         configRepository.configFlow,
-        telemetryRepository.runtimeState,
+        stableRuntimeFlow,
         credentialRepository.usernameFlow,
         credentialRepository.hasPasswordConfiguredFlow,
         credentialRepository.authorizedKeysFlow,
@@ -81,7 +138,7 @@ class MainViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         MainUiState(
             config = values[0] as ServerConfig,
-            runtime = values[1] as ServerRuntimeState,
+            runtime = values[1] as RuntimeUi,
             username = values[2] as String,
             hasPasswordConfigured = values[3] as Boolean,
             authorizedKeys = values[4] as List<SshAuthorizedKey>,
@@ -252,9 +309,9 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun refreshSafBrowser(path: String = safPathFlow.value) {
+    fun refreshSafBrowser(path: String = safPathFlow.value, forceRefresh: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            val res = storageRepository.listSharedRootEntries(path)
+            val res = storageRepository.listSharedRootEntries(path, forceRefresh)
             res.onSuccess { entries ->
                 safPathFlow.value = path
                 safEntriesFlow.value = entries

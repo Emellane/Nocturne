@@ -9,7 +9,6 @@ import com.droidserver.pro.domain.repository.SafEntryInfo
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.domain.repository.StorageRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,7 +24,7 @@ class StorageRepositoryImpl @Inject constructor(
         return safResolver.getRootMeta(uri) != null
     }
 
-    override fun persistTreePermission(uri: Uri): Result<String> {
+    override suspend fun persistTreePermission(uri: Uri): Result<String> {
         return runCatching {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             context.contentResolver.takePersistableUriPermission(uri, flags)
@@ -33,20 +32,21 @@ class StorageRepositoryImpl @Inject constructor(
             val rootMeta = safResolver.getRootMeta(uri.toString())
                 ?: error("Impossible de lire le dossier sélectionné via SAF.")
             val displayName = rootMeta.name.ifBlank { uri.lastPathSegment ?: "Dossier SAF" }
-            runBlocking {
-                configRepository.updateConfig {
-                    it.copy(sharedFolderUri = uri.toString(), sharedFolderName = displayName)
-                }
+            configRepository.updateConfig {
+                it.copy(sharedFolderUri = uri.toString(), sharedFolderName = displayName)
             }
             displayName
         }
     }
 
-    override fun listSharedRootEntries(relativePath: String): Result<List<SafEntryInfo>> {
+    override fun listSharedRootEntries(
+        relativePath: String,
+        forceRefresh: Boolean
+    ): Result<List<SafEntryInfo>> {
         return runCatching {
             val uri = configRepository.configFlow.value.sharedFolderUri
                 ?: error("Aucun dossier partagé sélectionné.")
-            val children = safResolver.listChildrenMeta(uri, relativePath, forceRefresh = true)
+            val children = safResolver.listChildrenMeta(uri, relativePath, forceRefresh)
                 ?: error("Dossier introuvable : $relativePath")
 
             children

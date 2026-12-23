@@ -62,7 +62,11 @@ class SafTreeResolver @Inject constructor(
         dirCache.clear()
     }
 
-    fun invalidatePathAndParent(rootUriString: String?, virtualPath: String) {
+    fun invalidatePathAndParent(
+        rootUriString: String?,
+        virtualPath: String,
+        invalidateDescendants: Boolean = false
+    ) {
         if (rootUriString.isNullOrBlank()) return
         val segments = normalizeSegments(virtualPath)
         val norm = toNormalizedString(segments)
@@ -70,10 +74,13 @@ class SafTreeResolver @Inject constructor(
         metaCache.remove(cacheKey(rootUriString, norm))
         dirCache.remove(cacheKey(rootUriString, norm))
         dirCache.remove(cacheKey(rootUriString, parent))
-        // Invalide aussi d'éventuels sous-chemins si un dossier a été renommé/supprimé
-        val prefix = if (norm == "/") cacheKey(rootUriString, "/") else cacheKey(rootUriString, norm) + "/"
-        metaCache.keys.removeIf { it.startsWith(prefix) }
-        dirCache.keys.removeIf { it.startsWith(prefix) }
+        // Un fichier n'a pas de descendants : le balayage complet des caches n'est
+        // nécessaire que pour un dossier renommé ou supprimé.
+        if (invalidateDescendants) {
+            val prefix = if (norm == "/") cacheKey(rootUriString, "/") else cacheKey(rootUriString, norm) + "/"
+            metaCache.keys.removeIf { it.startsWith(prefix) }
+            dirCache.keys.removeIf { it.startsWith(prefix) }
+        }
     }
 
     fun getRootMeta(treeUriString: String?): SafDocumentMeta? {
@@ -284,7 +291,7 @@ class SafTreeResolver @Inject constructor(
             DocumentsContract.deleteDocument(context.contentResolver, meta.uri)
         }.getOrDefault(false)
         if (deleted) {
-            invalidatePathAndParent(rootUriString, normPath)
+            invalidatePathAndParent(rootUriString, normPath, invalidateDescendants = meta.isDirectory)
         }
         return deleted
     }
@@ -330,8 +337,12 @@ class SafTreeResolver @Inject constructor(
                 }
             }
 
-            invalidatePathAndParent(rootUriString, srcNorm)
-            invalidatePathAndParent(rootUriString, dstNorm)
+            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
+            invalidatePathAndParent(
+                rootUriString,
+                dstNorm,
+                invalidateDescendants = srcMeta.isDirectory || existingDst?.isDirectory == true
+            )
             return renamed
         }
 
@@ -352,8 +363,8 @@ class SafTreeResolver @Inject constructor(
             if (srcSegments.last() != newName) {
                 runCatching { DocumentsContract.renameDocument(context.contentResolver, movedUri, newName) }
             }
-            invalidatePathAndParent(rootUriString, srcNorm)
-            invalidatePathAndParent(rootUriString, dstNorm)
+            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
+            invalidatePathAndParent(rootUriString, dstNorm, invalidateDescendants = srcMeta.isDirectory)
             return true
         }
 
@@ -373,7 +384,7 @@ class SafTreeResolver @Inject constructor(
         }.isSuccess
         return if (copied) {
             val ok = runCatching { DocumentsContract.deleteDocument(context.contentResolver, srcMeta.uri) }.getOrDefault(false)
-            invalidatePathAndParent(rootUriString, srcNorm)
+            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
             invalidatePathAndParent(rootUriString, dstNorm)
             ok
         } else {

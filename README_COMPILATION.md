@@ -46,11 +46,11 @@ adb install -r nocturne-<versionName>-debug.apk
 
 Every change to the app increments the version **before** building:
 
-- `versionCode` + 1 and patch `versionName` + 1 (e.g. `1.0.6` → `1.0.7`) in `app/build.gradle.kts`;
+- `versionCode` + 1 and patch `versionName` + 1 (e.g. `1.0.7` → `1.0.8`) in `app/build.gradle.kts`;
 - dedicated script: `python scripts/bump_version.py` (prints the new version and the recommended APK name `nocturne-<versionName>-debug.apk`);
 - the APK is delivered and stored as `nocturne-<versionName>-debug.apk` (the previous version file is removed from the share folder).
 
-Current version: **1.0.7** (`versionCode = 8`).
+Current version: **1.0.8** (`versionCode = 9`).
 
 ## 3. Signed Release Build
 

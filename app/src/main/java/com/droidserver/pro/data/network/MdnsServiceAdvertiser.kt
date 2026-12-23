@@ -7,8 +7,8 @@ import com.droidserver.pro.domain.model.LogLevel
 import com.droidserver.pro.domain.model.ProtocolType
 import com.droidserver.pro.domain.model.ServerLogEntry
 import com.droidserver.pro.domain.repository.ServerTelemetryRepository
+import com.droidserver.pro.domain.model.EventIdGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,7 +73,7 @@ class MdnsServiceAdvertiser @Inject constructor(
             override fun onServiceRegistered(registeredInfo: NsdServiceInfo) {
                 telemetryRepository.appendLog(
                     ServerLogEntry(
-                        id = UUID.randomUUID().toString(),
+                        id = EventIdGenerator.next(),
                         timestampMillis = System.currentTimeMillis(),
                         level = LogLevel.INFO,
                         protocol = protocol,
@@ -86,7 +86,7 @@ class MdnsServiceAdvertiser @Inject constructor(
                 activeListeners.remove(this)
                 telemetryRepository.appendLog(
                     ServerLogEntry(
-                        id = UUID.randomUUID().toString(),
+                        id = EventIdGenerator.next(),
                         timestampMillis = System.currentTimeMillis(),
                         level = LogLevel.WARN,
                         protocol = protocol,

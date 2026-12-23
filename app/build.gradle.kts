@@ -16,8 +16,8 @@ android {
         applicationId = "com.droidserver.pro"
         minSdk = 34 // Android 14 minimum requis
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport(this)
@@ -69,7 +69,10 @@ android {
                 "META-INF/INDEX.LIST",
                 "META-INF/io.netty.versions.properties",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
-                "META-INF/*.kotlin_module"
+                "META-INF/*.kotlin_module",
+                // Tables de paramètres Picnic (BouncyCastle PQC) inutilisées :
+                // Nocturne n'active que Ed25519/RSA/ECDSA côté SSH et TLS.
+                "org/bouncycastle/pqc/crypto/picnic/*.bin.properties"
             )
             pickFirsts += setOf(
                 "META-INF/services/java.nio.file.spi.FileSystemProvider",

@@ -6,6 +6,7 @@ import com.droidserver.pro.domain.model.AccessMode
 import com.droidserver.pro.domain.model.ProtocolType
 import com.droidserver.pro.domain.model.TransferDirection
 import com.droidserver.pro.domain.model.TransferRecord
+import com.droidserver.pro.domain.model.EventIdGenerator
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -36,7 +37,6 @@ import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.UserPrincipal
 import java.nio.file.attribute.UserPrincipalLookupService
 import java.nio.file.spi.FileSystemProvider
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -124,7 +124,7 @@ class SafNioFileSystemProvider(
                 if (totalWritten > 0L) {
                     onTransferCompleted(
                         TransferRecord(
-                            id = UUID.randomUUID().toString(),
+                            id = EventIdGenerator.next(),
                             timestampMillis = System.currentTimeMillis(),
                             protocol = ProtocolType.SFTP,
                             direction = TransferDirection.UPLOAD,
@@ -139,7 +139,7 @@ class SafNioFileSystemProvider(
                 } else if (totalRead > 0L) {
                     onTransferCompleted(
                         TransferRecord(
-                            id = UUID.randomUUID().toString(),
+                            id = EventIdGenerator.next(),
                             timestampMillis = System.currentTimeMillis(),
                             protocol = ProtocolType.SFTP,
                             direction = TransferDirection.DOWNLOAD,
@@ -162,7 +162,7 @@ class SafNioFileSystemProvider(
     ): DirectoryStream<Path> {
         val safPath = dir.toSafPath()
         val rootUri = rootUriProvider() ?: throw AccessDeniedException(safPath.toString())
-        val children = resolver.listChildrenMeta(rootUri, safPath.virtualPath, forceRefresh = true)
+        val children = resolver.listChildrenMeta(rootUri, safPath.virtualPath, forceRefresh = false)
             ?: throw NoSuchFileException(safPath.toString())
 
         val entries = children

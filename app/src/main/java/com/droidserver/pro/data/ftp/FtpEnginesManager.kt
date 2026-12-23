@@ -13,6 +13,7 @@ import com.droidserver.pro.domain.repository.CredentialRepository
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.domain.repository.ServerTelemetryRepository
 import com.droidserver.pro.domain.security.BruteForceGuard
+import com.droidserver.pro.domain.model.EventIdGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.apache.ftpserver.ConnectionConfigFactory
 import org.apache.ftpserver.DataConnectionConfigurationFactory
@@ -36,7 +37,6 @@ import org.apache.ftpserver.usermanager.impl.ConcurrentLoginPermission
 import org.apache.ftpserver.usermanager.impl.TransferRatePermission
 import org.apache.ftpserver.usermanager.impl.WritePermission
 import java.io.File
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -262,7 +262,7 @@ class FtpEnginesManager @Inject constructor(
     private fun log(protocol: ProtocolType, level: LogLevel, message: String, ip: String? = null) {
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = level,
                 protocol = protocol,

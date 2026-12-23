@@ -28,6 +28,7 @@ import com.droidserver.pro.domain.model.ServerLifecycleStatus
 import com.droidserver.pro.domain.model.ServerLogEntry
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.presentation.MainActivity
+import com.droidserver.pro.domain.model.EventIdGenerator
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -422,7 +422,7 @@ class FileServerForegroundService : Service() {
     private fun logEntry(level: LogLevel, protocol: ProtocolType?, message: String) {
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = level,
                 protocol = protocol,

@@ -33,3 +33,9 @@
 -keepclassmembers class * {
     @javax.inject.Inject <init>(...);
 }
+
+# Annotations optionnelles (ErrorProne) référencées par Tink / AndroidX Security
+-dontwarn com.google.errorprone.annotations.CanIgnoreReturnValue
+-dontwarn com.google.errorprone.annotations.CheckReturnValue
+-dontwarn com.google.errorprone.annotations.Immutable
+-dontwarn com.google.errorprone.annotations.RestrictedApi

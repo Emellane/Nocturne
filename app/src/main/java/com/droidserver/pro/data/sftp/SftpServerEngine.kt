@@ -12,6 +12,7 @@ import com.droidserver.pro.domain.repository.CredentialRepository
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.domain.repository.ServerTelemetryRepository
 import com.droidserver.pro.domain.security.BruteForceGuard
+import com.droidserver.pro.domain.model.EventIdGenerator
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.apache.sshd.common.file.FileSystemFactory
 import org.apache.sshd.common.io.nio2.Nio2ServiceFactoryFactory
@@ -28,7 +29,6 @@ import org.apache.sshd.sftp.server.SftpSubsystemFactory
 import java.nio.file.CopyOption
 import java.nio.file.FileSystem
 import java.nio.file.Path
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -262,7 +262,7 @@ class SftpServerEngine @Inject constructor(
     private fun logInfo(message: String, ip: String? = null) {
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = LogLevel.INFO,
                 protocol = ProtocolType.SFTP,
@@ -275,7 +275,7 @@ class SftpServerEngine @Inject constructor(
     private fun logWarn(message: String, ip: String? = null) {
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = LogLevel.WARN,
                 protocol = ProtocolType.SFTP,
@@ -288,7 +288,7 @@ class SftpServerEngine @Inject constructor(
     private fun logSecurity(message: String, ip: String? = null) {
         telemetryRepository.appendLog(
             ServerLogEntry(
-                id = UUID.randomUUID().toString(),
+                id = EventIdGenerator.next(),
                 timestampMillis = System.currentTimeMillis(),
                 level = LogLevel.SECURITY,
                 protocol = ProtocolType.SFTP,

@@ -69,6 +69,7 @@ import androidx.lifecycle.lifecycleScope
 import com.droidserver.pro.domain.model.ServerLifecycleStatus
 import com.droidserver.pro.domain.security.OpenSshPublicKeyParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import com.droidserver.pro.presentation.components.PixelLogo
 import com.droidserver.pro.presentation.screens.DashboardScreen
@@ -273,7 +274,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 actions = {
-                                    StatusPill(state = state)
+                                    StatusPill(runtime = state.runtime, telemetryFlow = viewModel.liveTelemetry)
                                     Spacer(Modifier.width(12.dp))
                                 },
                                 colors = TopAppBarDefaults.topAppBarColors(
@@ -345,6 +346,7 @@ class MainActivity : ComponentActivity() {
                             when (tab) {
                                 0 -> DashboardScreen(
                                     state = state,
+                                    telemetryFlow = viewModel.liveTelemetry,
                                     onStart = startWithNotificationCheck,
                                     onStop = viewModel::onStopServerClicked,
                                     onRefreshIp = viewModel::refreshLocalIp,
@@ -368,7 +370,7 @@ class MainActivity : ComponentActivity() {
                                     onSetAccessMode = viewModel::setAccessMode,
                                     onNavigateUp = viewModel::navigateSafUp,
                                     onNavigateInto = viewModel::navigateSafInto,
-                                    onRefreshSaf = { viewModel.refreshSafBrowser() },
+                                    onRefreshSaf = { viewModel.refreshSafBrowser(forceRefresh = true) },
                                     onCreateFolder = viewModel::createSafFolder,
                                     onImportFiles = { importFilesLauncher.launch(arrayOf("*/*")) },
                                     onOpenFile = openFileUri,
@@ -419,8 +421,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 @Composable
-private fun StatusPill(state: MainUiState) {
-    val status = state.runtime.status
+private fun StatusPill(
+    runtime: RuntimeUi,
+    telemetryFlow: StateFlow<LiveTelemetryUi>
+) {
+    val telemetry by telemetryFlow.collectAsStateWithLifecycle()
+    val status = runtime.status
     val statusColor = when (status) {
         ServerLifecycleStatus.RUNNING -> EmeraldActive
         ServerLifecycleStatus.STARTING, ServerLifecycleStatus.STOPPING -> AmberWarn
@@ -428,7 +434,7 @@ private fun StatusPill(state: MainUiState) {
         ServerLifecycleStatus.STOPPED -> TextMuted
     }
     val label = if (status == ServerLifecycleStatus.RUNNING) {
-        if (state.runtime.activeConnections > 0) "En ligne · ${state.runtime.activeConnections}" else "En ligne"
+        if (telemetry.activeConnections > 0) "En ligne · ${telemetry.activeConnections}" else "En ligne"
     } else {
         status.label
     }

@@ -4,14 +4,28 @@ import com.droidserver.pro.domain.model.ServerLogEntry
 import com.droidserver.pro.domain.model.ServerRuntimeState
 import com.droidserver.pro.domain.model.TransferRecord
 import com.droidserver.pro.domain.repository.ServerTelemetryRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Télémétrie en mémoire.
+ *
+ * Les journaux et l'historique des transferts sont stockés dans des anneaux bornés
+ * (ajout O(1) au lieu d'une recopie de toute la liste à chaque événement) et publiés
+ * vers l'UI au maximum toutes les [PUBLISH_INTERVAL_MS] ms pour éviter les rafales
+ * d'émissions et de recompositions lors d'une activité SFTP/FTPS intense.
+ */
 @Singleton
 class ServerTelemetryRepositoryImpl @Inject constructor() : ServerTelemetryRepository {
 
@@ -27,17 +41,24 @@ class ServerTelemetryRepositoryImpl @Inject constructor() : ServerTelemetryRepos
     private val pendingUploadBytes = AtomicLong(0L)
     private val pendingDownloadBytes = AtomicLong(0L)
 
+    private val ringLock = Any()
+    private val transferRing = ArrayDeque<TransferRecord>(MAX_TRANSFERS)
+    private val logRing = ArrayDeque<ServerLogEntry>(MAX_LOGS)
+    private val transfersDirty = AtomicBoolean(false)
+    private val logsDirty = AtomicBoolean(false)
+    private val publishScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun updateRuntimeState(transform: (ServerRuntimeState) -> ServerRuntimeState) {
         _runtimeState.update(transform)
     }
 
     override fun recordTransfer(record: TransferRecord) {
-        _transferHistory.update { list ->
-            val keep = minOf(list.size, 199)
-            ArrayList<TransferRecord>(keep + 1).apply {
-                add(record)
-                for (i in 0 until keep) add(list[i])
-            }
+        synchronized(ringLock) {
+            if (transferRing.size >= MAX_TRANSFERS) transferRing.removeLast()
+            transferRing.addFirst(record)
+        }
+        schedulePublish(transfersDirty) {
+            _transferHistory.value = synchronized(ringLock) { transferRing.toList() }
         }
         _runtimeState.update { state ->
             state.copy(totalBytesTransferred = state.totalBytesTransferred + record.bytesTransferred)
@@ -45,21 +66,32 @@ class ServerTelemetryRepositoryImpl @Inject constructor() : ServerTelemetryRepos
     }
 
     override fun appendLog(entry: ServerLogEntry) {
-        _serverLogs.update { list ->
-            val keep = minOf(list.size, 499)
-            ArrayList<ServerLogEntry>(keep + 1).apply {
-                add(entry)
-                for (i in 0 until keep) add(list[i])
-            }
+        synchronized(ringLock) {
+            if (logRing.size >= MAX_LOGS) logRing.removeLast()
+            logRing.addFirst(entry)
+        }
+        schedulePublish(logsDirty) {
+            _serverLogs.value = synchronized(ringLock) { logRing.toList() }
         }
     }
 
     override fun clearLogs() {
+        synchronized(ringLock) { logRing.clear() }
         _serverLogs.value = emptyList()
     }
 
     override fun clearTransfers() {
+        synchronized(ringLock) { transferRing.clear() }
         _transferHistory.value = emptyList()
+    }
+
+    private fun schedulePublish(dirty: AtomicBoolean, publish: () -> Unit) {
+        if (!dirty.compareAndSet(false, true)) return
+        publishScope.launch {
+            delay(PUBLISH_INTERVAL_MS)
+            dirty.set(false)
+            publish()
+        }
     }
 
     override fun addActiveBytes(uploadDelta: Long, downloadDelta: Long) {
@@ -71,5 +103,11 @@ class ServerTelemetryRepositoryImpl @Inject constructor() : ServerTelemetryRepos
         val up = pendingUploadBytes.getAndSet(0L)
         val down = pendingDownloadBytes.getAndSet(0L)
         return up to down
+    }
+
+    companion object {
+        private const val MAX_LOGS = 500
+        private const val MAX_TRANSFERS = 200
+        private const val PUBLISH_INTERVAL_MS = 200L
     }
 }

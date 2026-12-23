@@ -6,6 +6,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,9 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -209,631 +209,643 @@ fun StorageAndTransfersScreen(
 
     val inSelectionMode = selectedPaths.isNotEmpty()
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 4.dp)
     ) {
-        // 1. Carte compacte : dossier partagé SAF
-        ProCard(
-            containerColor = SurfaceDark,
-            borderColor = BorderSubtleDark
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        item(key = "shared-folder") {
+            // 1. Carte compacte : dossier partagé SAF
+            ProCard(
+                containerColor = SurfaceDark,
+                borderColor = BorderSubtleDark
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background((if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.FolderOpen,
-                        contentDescription = null,
-                        tint = if (hasFolder) EmeraldActive else AmberWarn,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background((if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            tint = if (hasFolder) EmeraldActive else AmberWarn,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = "Dossier partagé",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = if (hasFolder) state.config.sharedFolderName else "Aucun dossier sélectionné",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = if (hasFolder) SkyAccent else AmberWarn,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = (if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            (if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Text(
+                            text = if (hasFolder) "Actif" else "À définir",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (hasFolder) EmeraldActive else AmberWarn,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = "Dossier partagé",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = if (hasFolder) state.config.sharedFolderName else "Aucun dossier sélectionné",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = if (hasFolder) SkyAccent else AmberWarn,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    color = (if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        (if (hasFolder) EmeraldActive else AmberWarn).copy(alpha = 0.35f)
-                    )
-                ) {
-                    Text(
-                        text = if (hasFolder) "Actif" else "À définir",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (hasFolder) EmeraldActive else AmberWarn,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
 
-            ProSegmentedBar(
-                options = listOf(
-                    AccessMode.READ_WRITE to "Lecture & écriture",
-                    AccessMode.READ_ONLY to "Lecture seule"
-                ),
-                selected = state.config.accessMode,
-                onSelect = onSetAccessMode
-            )
-
-            Button(
-                onClick = onPickSharedFolder,
-                enabled = !isRunning,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SkyAccent,
-                    contentColor = CanvasDark
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-            ) {
-                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (hasFolder) "Changer le dossier" else "Choisir un dossier",
-                    fontWeight = FontWeight.SemiBold
+                ProSegmentedBar(
+                    options = listOf(
+                        AccessMode.READ_WRITE to "Lecture & écriture",
+                        AccessMode.READ_ONLY to "Lecture seule"
+                    ),
+                    selected = state.config.accessMode,
+                    onSelect = onSetAccessMode
                 )
+
+                Button(
+                    onClick = onPickSharedFolder,
+                    enabled = !isRunning,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SkyAccent,
+                        contentColor = CanvasDark
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                ) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (hasFolder) "Changer le dossier" else "Choisir un dossier",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
-        // 2. Sélecteur Fichiers / Transferts
-        ProSegmentedBar(
-            options = listOf(
-                0 to "Fichiers (${state.safEntries.size})",
-                1 to "Transferts (${state.transfers.size})"
-            ),
-            selected = subTab,
-            onSelect = { subTab = it }
-        )
+        item(key = "subtab-selector") {
+            // 2. Sélecteur Fichiers / Transferts
+            ProSegmentedBar(
+                options = listOf(
+                    0 to "Fichiers (${state.safEntries.size})",
+                    1 to "Transferts (${state.transfers.size})"
+                ),
+                selected = subTab,
+                onSelect = { subTab = it }
+            )
+        }
 
         if (subTab == 0) {
             if (!hasFolder) {
-                ProCard {
-                    ProEmptyState(
-                        icon = Icons.Default.FolderOpen,
-                        title = "Aucun dossier sélectionné",
-                        subtitle = "Choisissez un dossier avec le bouton ci-dessus pour parcourir et gérer vos fichiers."
-                    )
+                item(key = "files-no-folder") {
+                    ProCard {
+                        ProEmptyState(
+                            icon = Icons.Default.FolderOpen,
+                            title = "Aucun dossier sélectionné",
+                            subtitle = "Choisissez un dossier avec le bouton ci-dessus pour parcourir et gérer vos fichiers."
+                        )
+                    }
                 }
             } else {
-                // Barre d'outils du gestionnaire de fichiers
-                ProCard {
-                    if (inSelectionMode) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SkySoft)
-                                .border(1.dp, SkyAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = { selectedPaths = emptySet() },
-                                modifier = Modifier.size(36.dp)
+                item(key = "files-toolbar") {
+                    // Barre d'outils du gestionnaire de fichiers
+                    ProCard {
+                        if (inSelectionMode) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SkySoft)
+                                    .border(1.dp, SkyAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "Annuler la sélection",
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(20.dp)
+                                IconButton(
+                                    onClick = { selectedPaths = emptySet() },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Annuler la sélection",
+                                        tint = TextPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "${selectedPaths.size} sélectionné${if (selectedPaths.size > 1) "s" else ""}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            }
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "${selectedPaths.size} sélectionné${if (selectedPaths.size > 1) "s" else ""}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = {
-                                    val all = filteredEntries.map { it.virtualPath }.toSet()
-                                    selectedPaths = if (selectedPaths.size == all.size) emptySet() else all
-                                },
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.SelectAll,
-                                    contentDescription = "Tout sélectionner",
-                                    tint = SkyAccent,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                            val selectedFiles = state.safEntries.filter {
-                                !it.isDirectory && it.virtualPath in selectedPaths
-                            }
-                            if (selectedFiles.isNotEmpty()) {
                                 IconButton(
                                     onClick = {
-                                        onShareFiles(
-                                            selectedFiles.map { it.uri },
-                                            if (selectedFiles.size == 1) selectedFiles.first().mimeType else "*/*"
-                                        )
+                                        val all = filteredEntries.map { it.virtualPath }.toSet()
+                                        selectedPaths = if (selectedPaths.size == all.size) emptySet() else all
                                     },
                                     modifier = Modifier.size(38.dp)
                                 ) {
                                     Icon(
-                                        Icons.Default.Share,
-                                        contentDescription = "Partager",
-                                        tint = EmeraldActive,
+                                        Icons.Default.SelectAll,
+                                        contentDescription = "Tout sélectionner",
+                                        tint = SkyAccent,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                val selectedFiles = state.safEntries.filter {
+                                    !it.isDirectory && it.virtualPath in selectedPaths
+                                }
+                                if (selectedFiles.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
+                                            onShareFiles(
+                                                selectedFiles.map { it.uri },
+                                                if (selectedFiles.size == 1) selectedFiles.first().mimeType else "*/*"
+                                            )
+                                        },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Share,
+                                            contentDescription = "Partager",
+                                            tint = EmeraldActive,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { showBatchDeleteConfirm = true },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Supprimer la sélection",
+                                        tint = CrimsonError,
                                         modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
-                            IconButton(
-                                onClick = { showBatchDeleteConfirm = true },
-                                modifier = Modifier.size(38.dp)
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Supprimer la sélection",
-                                    tint = CrimsonError,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Emplacement",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextMuted
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (state.safCurrentPath != "/") {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Emplacement",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextMuted
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (state.safCurrentPath != "/") {
+                                            IconButton(
+                                                onClick = onNavigateUp,
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                                    contentDescription = "Dossier parent",
+                                                    tint = SkyAccent,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        Text(
+                                            text = state.safCurrentPath,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = SkyAccent,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box {
                                         IconButton(
-                                            onClick = onNavigateUp,
-                                            modifier = Modifier.size(32.dp)
+                                            onClick = { showSortMenu = true },
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(SurfaceRecessedDark)
                                         ) {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.ArrowBack,
-                                                contentDescription = "Dossier parent",
-                                                tint = SkyAccent,
+                                                Icons.AutoMirrored.Filled.Sort,
+                                                contentDescription = "Trier",
+                                                tint = TextSecondary,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
-                                        Spacer(Modifier.width(4.dp))
+                                        DropdownMenu(
+                                            expanded = showSortMenu,
+                                            onDismissRequest = { showSortMenu = false },
+                                            containerColor = SurfaceElevatedDark
+                                        ) {
+                                            FileSortMode.entries.forEach { mode ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            text = mode.label,
+                                                            color = if (sortMode == mode) SkyAccent else TextPrimary,
+                                                            fontWeight = if (sortMode == mode) FontWeight.SemiBold else FontWeight.Normal
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        sortMode = mode
+                                                        showSortMenu = false
+                                                    }
+                                                )
+                                            }
+                                        }
                                     }
-                                    Text(
-                                        text = state.safCurrentPath,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = SkyAccent,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box {
                                     IconButton(
-                                        onClick = { showSortMenu = true },
+                                        onClick = onRefreshSaf,
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(SurfaceRecessedDark)
                                     ) {
                                         Icon(
-                                            Icons.AutoMirrored.Filled.Sort,
-                                            contentDescription = "Trier",
+                                            Icons.Default.Refresh,
+                                            contentDescription = "Actualiser",
                                             tint = TextSecondary,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = showSortMenu,
-                                        onDismissRequest = { showSortMenu = false },
-                                        containerColor = SurfaceElevatedDark
-                                    ) {
-                                        FileSortMode.entries.forEach { mode ->
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(
-                                                        text = mode.label,
-                                                        color = if (sortMode == mode) SkyAccent else TextPrimary,
-                                                        fontWeight = if (sortMode == mode) FontWeight.SemiBold else FontWeight.Normal
-                                                    )
-                                                },
-                                                onClick = {
-                                                    sortMode = mode
-                                                    showSortMenu = false
-                                                }
-                                            )
-                                        }
-                                    }
                                 }
+                            }
 
-                                IconButton(
-                                    onClick = onRefreshSaf,
+                            // Actions rapides
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        newFolderName = ""
+                                        showNewFolderDialog = true
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, SkyAccent.copy(alpha = 0.30f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = SkySoft,
+                                        contentColor = TextPrimary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(SurfaceRecessedDark)
+                                        .weight(1f)
+                                        .height(44.dp)
                                 ) {
                                     Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = "Actualiser",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(20.dp)
+                                        Icons.Default.CreateNewFolder,
+                                        contentDescription = null,
+                                        tint = SkyAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = "Nouveau dossier",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = onImportFiles,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, EmeraldActive.copy(alpha = 0.30f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = EmeraldSoft,
+                                        contentColor = TextPrimary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.UploadFile,
+                                        contentDescription = null,
+                                        tint = EmeraldActive,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = "Importer",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                        }
 
-                        // Actions rapides
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    newFolderName = ""
-                                    showNewFolderDialog = true
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = {
+                                    Text(
+                                        "Rechercher dans ce dossier...",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = TextMuted
+                                    )
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, SkyAccent.copy(alpha = 0.30f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = SkySoft,
-                                    contentColor = TextPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 10.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.CreateNewFolder,
-                                    contentDescription = null,
-                                    tint = SkyAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "Nouveau dossier",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = onImportFiles,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, EmeraldActive.copy(alpha = 0.30f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = EmeraldSoft,
-                                    contentColor = TextPrimary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 10.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.UploadFile,
-                                    contentDescription = null,
-                                    tint = EmeraldActive,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "Importer",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = TextPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = {
-                                Text(
-                                    "Rechercher dans ce dossier...",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextMuted
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = "Effacer",
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { searchQuery = "" }) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Effacer",
+                                                tint = TextSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = proTextFieldColors(),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                                },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = proTextFieldColors(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
                 if (filteredEntries.isEmpty()) {
-                    ProCard {
-                        ProEmptyState(
-                            icon = if (searchQuery.isNotBlank()) Icons.Default.Search else Icons.Default.Folder,
-                            title = if (searchQuery.isNotBlank()) "Aucun résultat" else "Dossier vide",
-                            subtitle = if (searchQuery.isNotBlank()) {
-                                "Aucun élément ne correspond à « $searchQuery »."
-                            } else {
-                                "Importez des fichiers ou envoyez-en via SFTP, FTPS ou FTP."
-                            }
-                        )
+                    item(key = "files-empty") {
+                        ProCard {
+                            ProEmptyState(
+                                icon = if (searchQuery.isNotBlank()) Icons.Default.Search else Icons.Default.Folder,
+                                title = if (searchQuery.isNotBlank()) "Aucun résultat" else "Dossier vide",
+                                subtitle = if (searchQuery.isNotBlank()) {
+                                    "Aucun élément ne correspond à « $searchQuery »."
+                                } else {
+                                    "Importez des fichiers ou envoyez-en via SFTP, FTPS ou FTP."
+                                }
+                            )
+                        }
                     }
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        visibleEntries.forEach { entry ->
-                            val isSelected = entry.virtualPath in selectedPaths
-                            var menuExpanded by remember(entry.virtualPath) { mutableStateOf(false) }
-                            val (iconVector, iconColor) = resolveFileIconAndColor(entry)
+                    items(
+                        items = visibleEntries,
+                        key = { it.virtualPath }
+                    ) { entry ->
+                        val isSelected = entry.virtualPath in selectedPaths
+                        var menuExpanded by remember(entry.virtualPath) { mutableStateOf(false) }
+                        val (iconVector, iconColor) = resolveFileIconAndColor(entry)
 
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (inSelectionMode) {
-                                                selectedPaths = if (isSelected) {
-                                                    selectedPaths - entry.virtualPath
-                                                } else {
-                                                    selectedPaths + entry.virtualPath
-                                                }
-                                            } else if (entry.isDirectory) {
-                                                onNavigateInto(entry.name)
-                                            } else {
-                                                onOpenFile(entry.uri, entry.mimeType)
-                                            }
-                                        },
-                                        onLongClick = {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .combinedClickable(
+                                    onClick = {
+                                        if (inSelectionMode) {
                                             selectedPaths = if (isSelected) {
                                                 selectedPaths - entry.virtualPath
                                             } else {
                                                 selectedPaths + entry.virtualPath
                                             }
-                                        }
-                                    ),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) SkySoft else SurfaceDark,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) SkyAccent.copy(alpha = 0.45f) else BorderSubtleDark
-                                ),
-                                tonalElevation = 0.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (inSelectionMode) {
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                            contentDescription = null,
-                                            tint = if (isSelected) SkyAccent else TextMuted,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(iconColor.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = iconVector,
-                                            contentDescription = null,
-                                            tint = iconColor,
-                                            modifier = Modifier.size(21.dp)
-                                        )
-                                    }
-
-                                    Spacer(Modifier.width(12.dp))
-
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = entry.name,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = if (entry.isDirectory) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val subMeta = if (entry.isDirectory) {
-                                            if (entry.lastModifiedMillis > 0L) {
-                                                "Dossier · ${Formatters.formatDateTime(entry.lastModifiedMillis)}"
-                                            } else {
-                                                "Dossier"
-                                            }
+                                        } else if (entry.isDirectory) {
+                                            onNavigateInto(entry.name)
                                         } else {
-                                            val datePart = if (entry.lastModifiedMillis > 0L) {
-                                                " · ${Formatters.formatDateTime(entry.lastModifiedMillis)}"
-                                            } else ""
-                                            "${Formatters.formatBytes(entry.sizeBytes)}$datePart"
+                                            onOpenFile(entry.uri, entry.mimeType)
                                         }
-                                        Text(
-                                            text = subMeta,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    },
+                                    onLongClick = {
+                                        selectedPaths = if (isSelected) {
+                                            selectedPaths - entry.virtualPath
+                                        } else {
+                                            selectedPaths + entry.virtualPath
+                                        }
                                     }
+                                ),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) SkySoft else SurfaceDark,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) SkyAccent.copy(alpha = 0.45f) else BorderSubtleDark
+                            ),
+                            tonalElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (inSelectionMode) {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                        contentDescription = null,
+                                        tint = if (isSelected) SkyAccent else TextMuted,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
 
-                                    if (!inSelectionMode) {
-                                        if (entry.isDirectory) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(iconColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = iconVector,
+                                        contentDescription = null,
+                                        tint = iconColor,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                Spacer(Modifier.width(12.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = entry.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (entry.isDirectory) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val subMeta = if (entry.isDirectory) {
+                                        if (entry.lastModifiedMillis > 0L) {
+                                            "Dossier · ${Formatters.formatDateTime(entry.lastModifiedMillis)}"
+                                        } else {
+                                            "Dossier"
+                                        }
+                                    } else {
+                                        val datePart = if (entry.lastModifiedMillis > 0L) {
+                                            " · ${Formatters.formatDateTime(entry.lastModifiedMillis)}"
+                                        } else ""
+                                        "${Formatters.formatBytes(entry.sizeBytes)}$datePart"
+                                    }
+                                    Text(
+                                        text = subMeta,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                if (!inSelectionMode) {
+                                    if (entry.isDirectory) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = TextMuted,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                    }
+                                    Box {
+                                        IconButton(
+                                            onClick = { menuExpanded = true },
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = null,
-                                                tint = TextMuted,
+                                                Icons.Default.MoreVert,
+                                                contentDescription = "Actions",
+                                                tint = TextSecondary,
                                                 modifier = Modifier.size(20.dp)
                                             )
-                                            Spacer(Modifier.width(2.dp))
                                         }
-                                        Box {
-                                            IconButton(
-                                                onClick = { menuExpanded = true },
-                                                modifier = Modifier.size(38.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.MoreVert,
-                                                    contentDescription = "Actions",
-                                                    tint = TextSecondary,
-                                                    modifier = Modifier.size(20.dp)
+                                        DropdownMenu(
+                                            expanded = menuExpanded,
+                                            onDismissRequest = { menuExpanded = false },
+                                            containerColor = SurfaceElevatedDark
+                                        ) {
+                                            if (!entry.isDirectory) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Ouvrir", color = TextPrimary) },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.OpenInNew,
+                                                            contentDescription = null,
+                                                            tint = SkyAccent,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onOpenFile(entry.uri, entry.mimeType)
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Partager", color = TextPrimary) },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Default.Share,
+                                                            contentDescription = null,
+                                                            tint = EmeraldActive,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        onShareFiles(listOf(entry.uri), entry.mimeType)
+                                                    }
                                                 )
                                             }
-                                            DropdownMenu(
-                                                expanded = menuExpanded,
-                                                onDismissRequest = { menuExpanded = false },
-                                                containerColor = SurfaceElevatedDark
-                                            ) {
-                                                if (!entry.isDirectory) {
-                                                    DropdownMenuItem(
-                                                        text = { Text("Ouvrir", color = TextPrimary) },
-                                                        leadingIcon = {
-                                                            Icon(
-                                                                Icons.AutoMirrored.Filled.OpenInNew,
-                                                                contentDescription = null,
-                                                                tint = SkyAccent,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            menuExpanded = false
-                                                            onOpenFile(entry.uri, entry.mimeType)
-                                                        }
+                                            DropdownMenuItem(
+                                                text = { Text("Renommer", color = TextPrimary) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Default.DriveFileRenameOutline,
+                                                        contentDescription = null,
+                                                        tint = AmberWarn,
+                                                        modifier = Modifier.size(18.dp)
                                                     )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Partager", color = TextPrimary) },
-                                                        leadingIcon = {
-                                                            Icon(
-                                                                Icons.Default.Share,
-                                                                contentDescription = null,
-                                                                tint = EmeraldActive,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        },
-                                                        onClick = {
-                                                            menuExpanded = false
-                                                            onShareFiles(listOf(entry.uri), entry.mimeType)
-                                                        }
-                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    renameTarget = entry
+                                                    renameInput = entry.name
                                                 }
-                                                DropdownMenuItem(
-                                                    text = { Text("Renommer", color = TextPrimary) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.DriveFileRenameOutline,
-                                                            contentDescription = null,
-                                                            tint = AmberWarn,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        renameTarget = entry
-                                                        renameInput = entry.name
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Détails", color = TextPrimary) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.Info,
-                                                            contentDescription = null,
-                                                            tint = TextSecondary,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        detailsTarget = entry
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Supprimer", color = CrimsonError) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            Icons.Default.Delete,
-                                                            contentDescription = null,
-                                                            tint = CrimsonError,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        menuExpanded = false
-                                                        deleteTarget = entry
-                                                    }
-                                                )
-                                            }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Détails", color = TextPrimary) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Default.Info,
+                                                        contentDescription = null,
+                                                        tint = TextSecondary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    detailsTarget = entry
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Supprimer", color = CrimsonError) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        Icons.Default.Delete,
+                                                        contentDescription = null,
+                                                        tint = CrimsonError,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    deleteTarget = entry
+                                                }
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        if (filteredEntries.size > visibleEntries.size) {
-                            Spacer(Modifier.height(2.dp))
+                    if (filteredEntries.size > visibleEntries.size) {
+                        item(key = "files-show-more") {
                             OutlinedButton(
                                 onClick = { displayLimit += 150 },
                                 shape = RoundedCornerShape(12.dp),
@@ -854,215 +866,224 @@ fun StorageAndTransfersScreen(
             }
         } else {
             // 3B. Transferts : cartes indépendantes, lecture claire
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Fichiers transférés",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Ouvrir, partager ou supprimer les fichiers reçus et envoyés",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
-            }
-
-            ProSegmentedBar(
-                options = listOf(
-                    TransferFilter.ALL to "Tous",
-                    TransferFilter.RECEIVED to "Reçus",
-                    TransferFilter.SENT to "Envoyés"
-                ),
-                selected = transferFilter,
-                onSelect = { transferFilter = it }
-            )
-
-            if (filteredTransfers.isEmpty()) {
-                ProCard {
-                    ProEmptyState(
-                        icon = Icons.Default.ArrowDownward,
-                        title = "Aucun transfert enregistré",
-                        subtitle = "Les fichiers reçus ou envoyés via SFTP, FTPS et FTP apparaîtront ici."
-                    )
-                }
-            } else {
+            item(key = "transfers-header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "${filteredTransfers.size} transfert${if (filteredTransfers.size > 1) "s" else ""}${if (filteredTransfers.size > 60) " · 60 affichés" else ""}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondary
-                    )
-                    if (state.transfers.isNotEmpty()) {
-                        TextButton(onClick = onClearTransfers) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "Vider l'historique",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextSecondary
-                            )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Fichiers transférés",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "Ouvrir, partager ou supprimer les fichiers reçus et envoyés",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            }
+
+            item(key = "transfers-filter") {
+                ProSegmentedBar(
+                    options = listOf(
+                        TransferFilter.ALL to "Tous",
+                        TransferFilter.RECEIVED to "Reçus",
+                        TransferFilter.SENT to "Envoyés"
+                    ),
+                    selected = transferFilter,
+                    onSelect = { transferFilter = it }
+                )
+            }
+
+            if (filteredTransfers.isEmpty()) {
+                item(key = "transfers-empty") {
+                    ProCard {
+                        ProEmptyState(
+                            icon = Icons.Default.ArrowDownward,
+                            title = "Aucun transfert enregistré",
+                            subtitle = "Les fichiers reçus ou envoyés via SFTP, FTPS et FTP apparaîtront ici."
+                        )
+                    }
+                }
+            } else {
+                item(key = "transfers-count") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${filteredTransfers.size} transfert${if (filteredTransfers.size > 1) "s" else ""}${if (filteredTransfers.size > 60) " · 60 affichés" else ""}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextSecondary
+                        )
+                        if (state.transfers.isNotEmpty()) {
+                            TextButton(onClick = onClearTransfers) {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Vider l'historique",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextSecondary
+                                )
+                            }
                         }
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    filteredTransfers.take(60).forEach { tr ->
-                        val isReceived = tr.direction == TransferDirection.UPLOAD
-                        val dirColor = if (isReceived) SkyAccent else EmeraldActive
-                        val pathLabel = tr.virtualPath.ifBlank { "/${tr.fileName}" }
+                items(
+                    items = filteredTransfers.take(60),
+                    key = { it.id }
+                ) { tr ->
+                    val isReceived = tr.direction == TransferDirection.UPLOAD
+                    val dirColor = if (isReceived) SkyAccent else EmeraldActive
+                    val pathLabel = tr.virtualPath.ifBlank { "/${tr.fileName}" }
 
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = SurfaceDark,
-                            border = BorderStroke(1.dp, BorderSubtleDark),
-                            tonalElevation = 0.dp
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = SurfaceDark,
+                        border = BorderStroke(1.dp, BorderSubtleDark),
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(dirColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isReceived) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                        contentDescription = if (isReceived) "Reçu" else "Envoyé",
+                                        tint = dirColor,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = tr.fileName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${tr.protocol.displayName} · ${Formatters.formatBytes(tr.bytesTransferred)}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = dirColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "$pathLabel · ${Formatters.formatDateTime(tr.timestampMillis)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(dirColor.copy(alpha = 0.16f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isReceived) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                                            contentDescription = if (isReceived) "Reçu" else "Envoyé",
-                                            tint = dirColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = tr.fileName,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Medium,
-                                            color = TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "${tr.protocol.displayName} · ${Formatters.formatBytes(tr.bytesTransferred)}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = dirColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "$pathLabel · ${Formatters.formatDateTime(tr.timestampMillis)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                OutlinedButton(
+                                    onClick = { onOpenTransferFile(tr) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    border = BorderStroke(1.dp, BorderDark),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = SurfaceRecessedDark
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.OpenInNew,
+                                        contentDescription = null,
+                                        tint = SkyAccent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Ouvrir",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary,
+                                        maxLines = 1
+                                    )
                                 }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                OutlinedButton(
+                                    onClick = { onShareTransferFile(tr) },
+                                    shape = RoundedCornerShape(11.dp),
+                                    border = BorderStroke(1.dp, BorderDark),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = SurfaceRecessedDark
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
                                 ) {
-                                    OutlinedButton(
-                                        onClick = { onOpenTransferFile(tr) },
-                                        shape = RoundedCornerShape(11.dp),
-                                        border = BorderStroke(1.dp, BorderDark),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = SurfaceRecessedDark
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(40.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Filled.OpenInNew,
-                                            contentDescription = null,
-                                            tint = SkyAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "Ouvrir",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = TextPrimary,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Icon(
+                                        Icons.Default.Share,
+                                        contentDescription = null,
+                                        tint = EmeraldActive,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Partager",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = TextPrimary,
+                                        maxLines = 1
+                                    )
+                                }
 
-                                    OutlinedButton(
-                                        onClick = { onShareTransferFile(tr) },
-                                        shape = RoundedCornerShape(11.dp),
-                                        border = BorderStroke(1.dp, BorderDark),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = SurfaceRecessedDark
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(40.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Share,
-                                            contentDescription = null,
-                                            tint = EmeraldActive,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "Partager",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = TextPrimary,
-                                            maxLines = 1
-                                        )
-                                    }
-
-                                    OutlinedButton(
-                                        onClick = { deleteTransferTarget = tr },
-                                        shape = RoundedCornerShape(11.dp),
-                                        border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.35f)),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = CrimsonSoft.copy(alpha = 0.55f)
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp),
-                                        modifier = Modifier.height(40.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Supprimer le fichier",
-                                            tint = CrimsonError,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                OutlinedButton(
+                                    onClick = { deleteTransferTarget = tr },
+                                    shape = RoundedCornerShape(11.dp),
+                                    border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.35f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = CrimsonSoft.copy(alpha = 0.55f)
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.height(40.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = "Supprimer le fichier",
+                                        tint = CrimsonError,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
@@ -1071,7 +1092,6 @@ fun StorageAndTransfersScreen(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
     }
 
     // Dialogue : Nouveau dossier

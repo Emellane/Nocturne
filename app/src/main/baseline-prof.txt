@@ -1,0 +1,9 @@
+# Baseline profile manuel : démarrage à froid (application, activité principale,
+# ViewModel et thème). Les règles de méthode ciblent les points chauds communs.
+Lcom/droidserver/pro/DroidServerApplication;
+Lcom/droidserver/pro/presentation/MainActivity;
+Lcom/droidserver/pro/presentation/MainViewModel;
+Lcom/droidserver/pro/presentation/theme/ThemeKt;
+HSPLcom/droidserver/pro/presentation/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/droidserver/pro/presentation/MainActivity;->onStart()V
+HSPLcom/droidserver/pro/presentation/MainActivity;->onResume()V

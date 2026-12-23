@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -79,8 +80,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.droidserver.pro.domain.model.FtpsMode
 import com.droidserver.pro.domain.model.ServerLifecycleStatus
+import com.droidserver.pro.presentation.LiveTelemetryUi
 import com.droidserver.pro.presentation.MainUiState
 import com.droidserver.pro.presentation.components.ProCard
 import com.droidserver.pro.presentation.components.ProDivider
@@ -107,10 +110,12 @@ import com.droidserver.pro.presentation.theme.TextPrimary
 import com.droidserver.pro.presentation.theme.TextSecondary
 import com.droidserver.pro.presentation.util.Formatters
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun DashboardScreen(
     state: MainUiState,
+    telemetryFlow: StateFlow<LiveTelemetryUi>,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRefreshIp: () -> Unit,
@@ -378,38 +383,9 @@ fun DashboardScreen(
                     }
                 }
 
-                // Télémétrie temps réel (3 tuiles compactes, sans icônes pour rester lisibles à 360 dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TelemetryTile(
-                        label = "Clients",
-                        value = state.runtime.activeConnections.toString(),
-                        accent = if (state.runtime.activeConnections > 0) EmeraldActive else TextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryTile(
-                        label = "Réception",
-                        value = Formatters.formatSpeed(state.runtime.uploadBytesPerSecond),
-                        accent = SkyAccent,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TelemetryTile(
-                        label = "Envoi",
-                        value = Formatters.formatSpeed(state.runtime.downloadBytesPerSecond),
-                        accent = TextPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (state.runtime.totalBytesTransferred > 0L) {
-                    Text(
-                        text = "Volume cumulé cette session : ${Formatters.formatBytes(state.runtime.totalBytesTransferred)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
+                // Télémétrie temps réel : composable isolé pour ne pas recomposer la carte
+                // ni le QR Code à chaque tick de débit.
+                TelemetrySection(telemetryFlow = telemetryFlow)
 
                 state.runtime.lastError?.let { err ->
                     Row(
@@ -679,7 +655,7 @@ fun DashboardScreen(
                     name = "SFTP",
                     tag = "SSHv2 chiffré",
                     portText = "Port ${state.config.sftpPort}",
-                    activeInRuntime = state.runtime.sftpStatus.active,
+                    activeInRuntime = state.runtime.sftpActive,
                     checked = state.config.sftpEnabled,
                     enabled = !isRunning,
                     accentColor = EmeraldActive,
@@ -690,7 +666,7 @@ fun DashboardScreen(
                     name = "FTPS",
                     tag = state.config.ftpsMode.label,
                     portText = "Port ${state.config.ftpsPort}",
-                    activeInRuntime = state.runtime.ftpsStatus.active,
+                    activeInRuntime = state.runtime.ftpsActive,
                     checked = state.config.ftpsEnabled,
                     enabled = !isRunning,
                     accentColor = SkyAccent,
@@ -727,7 +703,7 @@ fun DashboardScreen(
                     name = "FTP",
                     tag = if (state.config.ftpEnabled) "Non chiffré · réseau local uniquement" else "Désactivé par défaut",
                     portText = "Port ${state.config.ftpPort}",
-                    activeInRuntime = state.runtime.ftpStatus.active,
+                    activeInRuntime = state.runtime.ftpActive,
                     checked = state.config.ftpEnabled,
                     enabled = !isRunning,
                     accentColor = AmberWarn,
@@ -1010,12 +986,51 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun TelemetrySection(telemetryFlow: StateFlow<LiveTelemetryUi>) {
+    val telemetry by telemetryFlow.collectAsStateWithLifecycle()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Télémétrie temps réel (3 tuiles compactes, sans icônes pour rester lisibles à 360 dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TelemetryTile(
+                label = "Clients",
+                value = telemetry.activeConnections.toString(),
+                accent = if (telemetry.activeConnections > 0) EmeraldActive else TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            TelemetryTile(
+                label = "Réception",
+                value = Formatters.formatSpeed(telemetry.uploadBytesPerSecond),
+                accent = SkyAccent,
+                modifier = Modifier.weight(1f)
+            )
+            TelemetryTile(
+                label = "Envoi",
+                value = Formatters.formatSpeed(telemetry.downloadBytesPerSecond),
+                accent = TextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (telemetry.totalBytesTransferred > 0L) {
+            Text(
+                text = "Volume cumulé cette session : ${Formatters.formatBytes(telemetry.totalBytesTransferred)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+        }
+    }
+}
+
+@Composable
 private fun PulsingStatusDot(
     color: Color,
     pulsing: Boolean
 ) {
     val transition = rememberInfiniteTransition(label = "statusPulse")
-    val pulseAlpha by transition.animateFloat(
+    val pulseAlpha = transition.animateFloat(
         initialValue = 0.25f,
         targetValue = 0.9f,
         animationSpec = infiniteRepeatable(
@@ -1024,23 +1039,16 @@ private fun PulsingStatusDot(
         ),
         label = "pulseAlpha"
     )
+    // Lecture de l'animation dans la phase de dessin : aucune recomposition par image.
     Box(
-        modifier = Modifier.size(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(14.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = if (pulsing) pulseAlpha * 0.35f else 0.12f))
-        )
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-    }
+        modifier = Modifier
+            .size(16.dp)
+            .drawBehind {
+                val haloAlpha = if (pulsing) pulseAlpha.value * 0.35f else 0.12f
+                drawCircle(color = color.copy(alpha = haloAlpha), radius = 7.dp.toPx())
+                drawCircle(color = color, radius = 3.5.dp.toPx())
+            }
+    )
 }
 
 @Composable

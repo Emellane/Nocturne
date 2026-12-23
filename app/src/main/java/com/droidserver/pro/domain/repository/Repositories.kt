@@ -55,8 +55,11 @@ data class SafEntryInfo(
 
 interface StorageRepository {
     fun hasValidSharedFolder(): Boolean
-    fun persistTreePermission(uri: Uri): Result<String>
-    fun listSharedRootEntries(relativePath: String = "/"): Result<List<SafEntryInfo>>
+    suspend fun persistTreePermission(uri: Uri): Result<String>
+    fun listSharedRootEntries(
+        relativePath: String = "/",
+        forceRefresh: Boolean = false
+    ): Result<List<SafEntryInfo>>
     fun getSharedFolderDisplayName(): String
     fun createFolder(parentPath: String, folderName: String): Result<Unit>
     fun renameEntry(virtualPath: String, newName: String): Result<Unit>

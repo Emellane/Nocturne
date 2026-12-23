@@ -36,9 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -470,6 +473,39 @@ fun QrCodeCanvas(
         }.getOrNull()
     }
 
+    val density = LocalDensity.current
+    val canvasSizePx = with(density) { (size - 28.dp).toPx() }
+    // Un seul Path mis en cache par matrice/taille : un redraw coûte 1 drawPath
+    // au lieu de plusieurs centaines de drawRect.
+    val darkPath = remember(matrix, canvasSizePx) {
+        matrix?.let { m ->
+            val cols = m.width
+            val rows = m.height
+            if (cols > 0 && rows > 0) {
+                val cellW = canvasSizePx / cols
+                val cellH = canvasSizePx / rows
+                Path().apply {
+                    for (y in 0 until rows) {
+                        for (x in 0 until cols) {
+                            if (m.get(x, y)) {
+                                addRect(
+                                    Rect(
+                                        left = x * cellW,
+                                        top = y * cellH,
+                                        right = (x + 1) * cellW + 0.5f,
+                                        bottom = (y + 1) * cellH + 0.5f
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                null
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .size(size)
@@ -478,25 +514,9 @@ fun QrCodeCanvas(
             .padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (matrix != null) {
+        if (darkPath != null) {
             Canvas(modifier = Modifier.size(size - 28.dp)) {
-                val cols = matrix.width
-                val rows = matrix.height
-                if (cols > 0 && rows > 0) {
-                    val cellW = this.size.width / cols
-                    val cellH = this.size.height / rows
-                    for (y in 0 until rows) {
-                        for (x in 0 until cols) {
-                            if (matrix.get(x, y)) {
-                                drawRect(
-                                    color = Color(0xFF050608),
-                                    topLeft = Offset(x * cellW, y * cellH),
-                                    size = Size(cellW + 0.5f, cellH + 0.5f)
-                                )
-                            }
-                        }
-                    }
-                }
+                drawPath(darkPath, color = Color(0xFF050608))
             }
         }
     }

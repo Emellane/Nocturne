@@ -13,7 +13,7 @@ Nocturne turns an Android phone into a local file server. Built with **Kotlin** 
 - **Theme:** dark *soft slate* (readable anthracite) with **pastel** accents — mint, periwinkle blue, peach and dusty rose (Material 3)
 - **Icon:** mosaic of 136 small 3D cubes in pastel mint and pastel blue on an anthracite background
 - **Minimum Android:** Android 14+ (`minSdk = 34`, `targetSdk = 35`)
-- **Current version:** **1.0.7** (`versionCode = 8`)
+- **Current version:** **1.0.8** (`versionCode = 9`)
 
 ## Features
 
@@ -61,11 +61,11 @@ adb install -r nocturne-<versionName>-debug.apk
 
 Every application change bumps the version **before** building:
 
-- `versionCode` + 1 and the patch component of `versionName` + 1 (e.g. `1.0.6` → `1.0.7`) in `app/build.gradle.kts`;
+- `versionCode` + 1 and the patch component of `versionName` + 1 (e.g. `1.0.7` → `1.0.8`) in `app/build.gradle.kts`;
 - helper script: `python scripts/bump_version.py` (prints the new version and the recommended APK name `nocturne-<versionName>-debug.apk`);
 - each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder.
 
-Current version: **1.0.7** (`versionCode = 8`).
+Current version: **1.0.8** (`versionCode = 9`).
 
 ## Signed Release Build
 
@@ -124,6 +124,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 
 - [README_COMPILATION.md](README_COMPILATION.md) — build guide
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
+- [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
 
 ## License
 

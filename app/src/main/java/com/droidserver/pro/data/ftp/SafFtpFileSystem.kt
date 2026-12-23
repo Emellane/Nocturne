@@ -6,6 +6,7 @@ import com.droidserver.pro.domain.model.AccessMode
 import com.droidserver.pro.domain.model.ProtocolType
 import com.droidserver.pro.domain.model.TransferDirection
 import com.droidserver.pro.domain.model.TransferRecord
+import com.droidserver.pro.domain.model.EventIdGenerator
 import org.apache.ftpserver.ftplet.FileSystemFactory
 import org.apache.ftpserver.ftplet.FileSystemView
 import org.apache.ftpserver.ftplet.FtpException
@@ -16,7 +17,6 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -119,7 +119,24 @@ class SafFtpFile(
     private val preloadedMeta: SafDocumentMeta? = null
 ) : FtpFile {
 
-    private fun meta(): SafDocumentMeta? = preloadedMeta ?: resolver.resolveMeta(rootUriProvider(), virtualPath)
+    @Volatile
+    private var cachedMeta: SafDocumentMeta? = preloadedMeta
+
+    @Volatile
+    private var metaResolved: Boolean = preloadedMeta != null
+
+    private fun meta(): SafDocumentMeta? {
+        if (metaResolved) return cachedMeta
+        val resolved = resolver.resolveMeta(rootUriProvider(), virtualPath)
+        cachedMeta = resolved
+        metaResolved = true
+        return resolved
+    }
+
+    private fun invalidateMeta() {
+        cachedMeta = null
+        metaResolved = false
+    }
 
     override fun getAbsolutePath(): String = virtualPath
 
@@ -173,22 +190,28 @@ class SafFtpFile(
 
     override fun mkdir(): Boolean {
         if (accessModeProvider() == AccessMode.READ_ONLY) return false
-        return resolver.createDirectory(rootUriProvider(), virtualPath) != null
+        val created = resolver.createDirectory(rootUriProvider(), virtualPath) != null
+        if (created) invalidateMeta()
+        return created
     }
 
     override fun delete(): Boolean {
         if (!isRemovable) return false
-        return resolver.delete(rootUriProvider(), virtualPath)
+        val deleted = resolver.delete(rootUriProvider(), virtualPath)
+        if (deleted) invalidateMeta()
+        return deleted
     }
 
     override fun move(destination: FtpFile): Boolean {
         if (accessModeProvider() == AccessMode.READ_ONLY) return false
-        return resolver.renameOrMove(rootUriProvider(), virtualPath, destination.absolutePath)
+        val moved = resolver.renameOrMove(rootUriProvider(), virtualPath, destination.absolutePath)
+        if (moved) invalidateMeta()
+        return moved
     }
 
     override fun listFiles(): List<FtpFile> {
         val rootUri = rootUriProvider() ?: return emptyList()
-        val children = resolver.listChildrenMeta(rootUri, virtualPath, forceRefresh = true) ?: return emptyList()
+        val children = resolver.listChildrenMeta(rootUri, virtualPath, forceRefresh = false) ?: return emptyList()
         return children.map { child ->
             SafFtpFile(
                 virtualPath = child.virtualPath,
@@ -211,6 +234,8 @@ class SafFtpFile(
         val rootUri = rootUriProvider() ?: throw IOException("Racine SAF invalide")
         val target = resolver.createOrOpenFileForWrite(rootUri, virtualPath)
             ?: throw IOException("Impossible de créer le fichier : $virtualPath")
+        cachedMeta = target
+        metaResolved = true
         val rawOut = resolver.openWriteStream(target, append = offset > 0L)
         val start = System.currentTimeMillis()
         val fileName = name
@@ -255,7 +280,7 @@ class SafFtpFile(
                         resolver.invalidatePathAndParent(rootUri, virtualPath)
                         onTransferCompleted(
                             TransferRecord(
-                                id = UUID.randomUUID().toString(),
+                                id = EventIdGenerator.next(),
                                 timestampMillis = System.currentTimeMillis(),
                                 protocol = protocol,
                                 direction = TransferDirection.UPLOAD,
@@ -334,7 +359,7 @@ class SafFtpFile(
                     } finally {
                         onTransferCompleted(
                             TransferRecord(
-                                id = UUID.randomUUID().toString(),
+                                id = EventIdGenerator.next(),
                                 timestampMillis = System.currentTimeMillis(),
                                 protocol = protocol,
                                 direction = TransferDirection.DOWNLOAD,
