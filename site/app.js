@@ -2,6 +2,23 @@
 (function () {
   "use strict";
 
+  var isFrench = (document.documentElement.lang || "en").toLowerCase().indexOf("fr") === 0;
+  var strings = isFrench
+    ? {
+        openNav: "Ouvrir la navigation",
+        closeNav: "Fermer la navigation",
+        copied: "Copié",
+        copyDone: "Copié dans le presse-papiers",
+        copyFailed: "Échec de la copie — sélectionnez le texte manuellement"
+      }
+    : {
+        openNav: "Open navigation",
+        closeNav: "Close navigation",
+        copied: "Copied",
+        copyDone: "Copied to clipboard",
+        copyFailed: "Copy failed — select the text manually"
+      };
+
   var header = document.querySelector(".site-header");
   var navToggle = document.getElementById("nav-toggle");
   var nav = document.getElementById("primary-nav");
@@ -19,7 +36,7 @@
     if (!header || !navToggle) return;
     header.classList.toggle("nav-open", open);
     navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    navToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    navToggle.setAttribute("aria-label", open ? strings.closeNav : strings.openNav);
   }
 
   if (navToggle && header) {
@@ -100,14 +117,14 @@
   document.querySelectorAll("[data-copy]").forEach(function (button) {
     button.addEventListener("click", function () {
       var text = button.getAttribute("data-copy") || "";
-      var label = button.getAttribute("data-label") || "Copied to clipboard";
+      var label = button.getAttribute("data-label") || strings.copyDone;
       var span = button.querySelector("span");
       var original = span ? span.textContent : "";
       copyText(text, function (ok) {
-        toast(ok ? label + " — " + (text.length > 22 ? text.slice(0, 22) + "…" : text) : "Copy failed — select the text manually");
+        toast(ok ? label + " — " + (text.length > 22 ? text.slice(0, 22) + "…" : text) : strings.copyFailed);
         if (!ok) return;
         button.classList.add("copied");
-        if (span) span.textContent = "Copied";
+        if (span) span.textContent = strings.copied;
         window.setTimeout(function () {
           button.classList.remove("copied");
           if (span) span.textContent = original;

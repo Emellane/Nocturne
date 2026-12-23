@@ -9,7 +9,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="Nocturne — Your phone, a private file server.">
   <meta property="og:description" content="A dark, soft-slate console for SFTP, explicit FTPS and FTP on Android 14+, built with Kotlin and Jetpack Compose.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
   <meta property="og:image" content="assets/screenshots/overview.png">
+  <link rel="alternate" hreflang="en" href="index.html">
+  <link rel="alternate" hreflang="fr" href="fr.html">
+  <link rel="alternate" hreflang="x-default" href="index.html">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <script>document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="styles.css">
@@ -62,9 +67,17 @@
         <a href="#security">Security</a>
         <a href="#stack">Stack</a>
         <a href="#faq">FAQ</a>
+        <div class="nav-lang" role="group" aria-label="Language">
+          <a href="index.html" lang="en" hreflang="en" aria-current="page">English</a>
+          <a href="fr.html" lang="fr" hreflang="fr">Français</a>
+        </div>
       </nav>
 
       <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="index.html" lang="en" hreflang="en" aria-current="page">EN</a>
+          <a href="fr.html" lang="fr" hreflang="fr">FR</a>
+        </div>
         <a class="btn btn-ghost btn-sm btn-hide-sm" href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">
           <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
           <span>GitHub</span>

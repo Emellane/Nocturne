@@ -46,10 +46,34 @@ python docs/mockups/generate_mockups.py
 
 ## Showcase Website
 
-A static, dependency-free showcase site lives in [`site/`](site/index.html). Open `site/index.html` directly in a browser — there is no build step and no server required (on Windows: `start site\index.html`).
+A static, dependency-free bilingual showcase site lives in [`site/`](site/index.html): English in [`site/index.html`](site/index.html), French in [`site/fr.html`](site/fr.html), with a language switcher in the header and mobile menu. Open either file directly in a browser — there is no build step and no server required (on Windows: `start site\index.html` or `start site\fr.html`).
 
 - **Contents:** hero with a phone fan, highlights, feature cards, screenshot gallery with lightbox, security model, tech stack, download links and FAQ.
-- Files: `site/index.html` (markup), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies).
+- **Files:** `site/index.html` (English markup), `site/fr.html` (French markup), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies).
+
+### Deploying the website (GitHub Pages)
+
+Deployment is prepared with [`.github/workflows/pages.yml`](.github/workflows/pages.yml). On every push to `main` that changes `site/` (or the workflow itself), and on manual `workflow_dispatch`, the workflow:
+
+1. checks out the repository and bundles `site/` as the downloadable `nocturne-site` artifact;
+2. when GitHub Pages is enabled for the repository, builds the Pages artifact and deploys it with GitHub Actions.
+
+The site is then served from `https://emellane.github.io/Nocturne/` — English at `/`, French at `/fr.html`.
+
+**Current status (blocked on GitHub plan/settings):** live deployment cannot run on this private repository as-is:
+
+- GitHub Pages refuses to be enabled: `POST /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}` answers HTTP 422, *"Your current plan does not support GitHub Pages for this repository."*
+- GitHub Actions does not start either: every run — including a minimal `echo ok` smoke workflow — ends in `startup_failure` with zero jobs, so no artifact is uploaded and no deploy step executes. The workflow file itself passes `actionlint`.
+
+To go live:
+
+1. Make the repository public, or move it to a GitHub plan/account state that supports GitHub Actions and Pages for private repositories.
+2. Enable Pages with GitHub Actions as the source: **Settings → Pages → Build and deployment → Source: GitHub Actions** (or `POST /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}`).
+3. Push any change under `site/`, or run **Actions → Deploy showcase site → Run workflow**.
+
+The workflow then bundles `site/` as the `nocturne-site` artifact and — once Pages is enabled — deploys it at `https://emellane.github.io/Nocturne/` (English at `/`, French at `/fr.html`). If Actions can run while Pages is still disabled, the workflow succeeds and skips the deploy job with a notice.
+
+In the meantime `site/` stays previewable locally and can be served as-is by any static host — there is no build step and every link is relative.
 
 ## Requirements
 
@@ -153,7 +177,8 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
 - [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
 - [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
-- [site/index.html](site/index.html) — static showcase website for Nocturne
+- [site/index.html](site/index.html) — static showcase website (English)
+- [site/fr.html](site/fr.html) — static showcase website (French)
 
 ## License
 
