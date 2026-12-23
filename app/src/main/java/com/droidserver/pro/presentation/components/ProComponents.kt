@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -37,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -231,15 +235,84 @@ fun ProEmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = TextPrimary
+            color = TextPrimary,
+            textAlign = TextAlign.Center
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
+            color = TextSecondary,
+            textAlign = TextAlign.Center
         )
     }
 }
+
+/**
+ * Tuile de réglage réutilisable : titre + description à gauche, interrupteur à droite.
+ * Reprend le langage visuel des cartes de liste (surface encastrée, coins 16 dp).
+ */
+@Composable
+fun ProToggleTile(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accent: Color = SkyAccent,
+    subtitleMaxLines: Int = 2
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = SurfaceRecessedDark,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (checked) accent.copy(alpha = 0.30f) else BorderSubtleDark
+        ),
+        tonalElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) TextPrimary else TextSecondary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (checked) accent.copy(alpha = 0.85f) else TextSecondary,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Switch(
+                checked = checked,
+                enabled = enabled,
+                colors = proSwitchColors(accent),
+                onCheckedChange = onCheckedChange
+            )
+        }
+    }
+}
+
+/** Couleurs communes des boutons secondaires (contour discret, surface encastrée lisible). */
+@Composable
+fun proOutlinedButtonColors() = ButtonDefaults.outlinedButtonColors(
+    containerColor = SurfaceRecessedDark,
+    contentColor = TextPrimary,
+    disabledContainerColor = SurfaceRecessedDark.copy(alpha = 0.55f),
+    disabledContentColor = TextMuted
+)
 
 @Composable
 fun proTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(

@@ -431,7 +431,7 @@ private fun StatusPill(state: MainUiState) {
         ServerLifecycleStatus.STOPPED -> TextMuted
     }
     val label = if (status == ServerLifecycleStatus.RUNNING) {
-        "En ligne · ${state.runtime.activeConnections}"
+        if (state.runtime.activeConnections > 0) "En ligne · ${state.runtime.activeConnections}" else "En ligne"
     } else {
         status.label
     }

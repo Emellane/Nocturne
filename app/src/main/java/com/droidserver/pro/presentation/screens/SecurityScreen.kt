@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
@@ -39,7 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,11 +70,13 @@ import com.droidserver.pro.presentation.components.ProDivider
 import com.droidserver.pro.presentation.components.ProEmptyState
 import com.droidserver.pro.presentation.components.ProSectionHeader
 import com.droidserver.pro.presentation.components.ProSegmentedBar
-import com.droidserver.pro.presentation.components.proSwitchColors
+import com.droidserver.pro.presentation.components.ProToggleTile
+import com.droidserver.pro.presentation.components.proOutlinedButtonColors
 import com.droidserver.pro.presentation.components.proTextFieldColors
 import com.droidserver.pro.presentation.theme.AmberSoft
 import com.droidserver.pro.presentation.theme.AmberWarn
 import com.droidserver.pro.presentation.theme.BorderDark
+import com.droidserver.pro.presentation.theme.BorderSubtleDark
 import com.droidserver.pro.presentation.theme.CanvasDark
 import com.droidserver.pro.presentation.theme.CrimsonError
 import com.droidserver.pro.presentation.theme.EmeraldActive
@@ -135,8 +140,8 @@ fun SecurityScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Organisation claire en 3 panneaux dédiés
         ProSegmentedBar(
@@ -240,12 +245,14 @@ fun SecurityScreen(
                                 showPassword = true
                             },
                             border = BorderStroke(1.dp, BorderDark),
+                            colors = proOutlinedButtonColors(),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Icon(Icons.Default.Password, contentDescription = null, tint = SkyAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Générer", color = TextPrimary)
+                            Text("Générer", color = TextPrimary, maxLines = 1)
                         }
                         Button(
                             onClick = {
@@ -257,14 +264,15 @@ fun SecurityScreen(
                                 containerColor = SkyAccent,
                                 contentColor = CanvasDark
                             ),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text("Enregistrer", fontWeight = FontWeight.SemiBold)
+                            Text("Enregistrer", fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
 
-                // Méthodes d'authentification
+                // Méthodes d'authentification (tuiles d'interrupteur)
                 ProCard {
                     ProSectionHeader(
                         title = "Méthodes autorisées",
@@ -273,18 +281,12 @@ fun SecurityScreen(
                         iconTint = SkyAccent
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Mot de passe", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                            Text("Utilisé par SFTP, FTPS et FTP", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
-                        Switch(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProToggleTile(
+                            title = "Mot de passe",
+                            subtitle = "Utilisé par SFTP, FTPS et FTP",
                             checked = allowPwd,
-                            colors = proSwitchColors(SkyAccent),
+                            accent = SkyAccent,
                             onCheckedChange = {
                                 allowPwd = it
                                 onUpdateSecurityLimits(
@@ -296,22 +298,12 @@ fun SecurityScreen(
                                 )
                             }
                         )
-                    }
 
-                    ProDivider()
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Clé publique SSH (SFTP)", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                            Text("Connexion sans mot de passe via Ed25519 / RSA", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
-                        Switch(
+                        ProToggleTile(
+                            title = "Clé publique SSH (SFTP)",
+                            subtitle = "Connexion sans mot de passe via Ed25519 / RSA",
                             checked = allowPubKey,
-                            colors = proSwitchColors(EmeraldActive),
+                            accent = EmeraldActive,
                             onCheckedChange = {
                                 allowPubKey = it
                                 onUpdateSecurityLimits(
@@ -362,8 +354,10 @@ fun SecurityScreen(
                         OutlinedButton(
                             onClick = onPickPublicKeyFile,
                             border = BorderStroke(1.dp, BorderDark),
+                            colors = proOutlinedButtonColors(),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Icon(Icons.Default.UploadFile, contentDescription = null, tint = SkyAccent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -381,7 +375,8 @@ fun SecurityScreen(
                                 containerColor = SkyAccent,
                                 contentColor = CanvasDark
                             ),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -396,30 +391,65 @@ fun SecurityScreen(
                             subtitle = "Collez une clé publique ci-dessus ou importez directement votre fichier id_ed25519.pub / id_rsa.pub."
                         )
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            state.authorizedKeys.forEachIndexed { index, key ->
-                                if (index == 0) ProDivider()
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.authorizedKeys.forEach { key ->
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = SurfaceRecessedDark,
+                                    border = BorderStroke(1.dp, BorderSubtleDark),
+                                    tonalElevation = 0.dp
                                 ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(key.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = TextPrimary)
-                                        Text(
-                                            text = "${key.algorithm} · ${key.fingerprintSha256}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = FontFamily.Monospace,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    IconButton(onClick = { onRemovePublicKey(key.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Supprimer", tint = CrimsonError)
+                                    Row(
+                                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(SkyAccent.copy(alpha = 0.12f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Key,
+                                                contentDescription = null,
+                                                tint = SkyAccent,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = key.label,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${key.algorithm} · ${key.fingerprintSha256}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { onRemovePublicKey(key.id) },
+                                            modifier = Modifier.size(44.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Supprimer la clé ${key.label}",
+                                                tint = CrimsonError,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
-                                if (index < state.authorizedKeys.lastIndex) ProDivider()
                             }
                         }
                     }
@@ -428,80 +458,117 @@ fun SecurityScreen(
                 // Clé d'hôte SSH et Certificat TLS FTPS
                 ProCard {
                     ProSectionHeader(
-                        title = "Clé d'hôte SSH & Certificat TLS",
+                        title = "Clé d'hôte SSH & certificat TLS",
                         subtitle = "Identité cryptographique du serveur",
                         icon = Icons.Default.Shield,
                         iconTint = EmeraldActive
                     )
 
-                    Text("Empreinte hôte SSH (RSA 3072 bits)", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(SurfaceRecessedDark)
-                            .border(1.dp, BorderDark, RoundedCornerShape(12.dp))
-                            .clickable {
-                                clipboard.setText(AnnotatedString(state.hostKeyFingerprint))
-                                copiedFingerprint = true
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = state.hostKeyFingerprint.ifBlank { "Génération en cours..." },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = SkyAccent,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            text = "Empreinte de la clé d'hôte (RSA 3072 bits)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            imageVector = if (copiedFingerprint) Icons.Default.Check else Icons.Default.ContentCopy,
-                            contentDescription = "Copier empreinte",
-                            tint = if (copiedFingerprint) EmeraldActive else TextSecondary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SurfaceRecessedDark)
+                                .border(1.dp, BorderDark, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(state.hostKeyFingerprint))
+                                    copiedFingerprint = true
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = state.hostKeyFingerprint.ifBlank { "Génération en cours…" },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = SkyAccent,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = if (copiedFingerprint) Icons.Default.Check else Icons.Default.ContentCopy,
+                                contentDescription = "Copier l'empreinte",
+                                tint = if (copiedFingerprint) EmeraldActive else TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
 
                     OutlinedButton(
                         onClick = onRegenerateHostKey,
                         border = BorderStroke(1.dp, BorderDark),
+                        colors = proOutlinedButtonColors(),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) {
-                        Text("Régénérer la clé d'hôte SSH", color = TextPrimary)
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = null,
+                            tint = EmeraldActive,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Régénérer la clé d'hôte SSH", color = TextPrimary, maxLines = 1)
                     }
 
                     ProDivider()
 
-                    Text("Certificat FTPS (PKCS#12 · TLS 1.2 / 1.3)", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    Text(
-                        text = state.config.customPkcs12Label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Certificat FTPS (PKCS#12 · TLS 1.2 / 1.3)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = state.config.customPkcs12Label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onPickCustomPkcs12,
+                        border = BorderStroke(1.dp, BorderDark),
+                        colors = proOutlinedButtonColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.UploadFile,
+                            contentDescription = null,
+                            tint = SkyAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Importer un certificat .p12", color = TextPrimary, maxLines = 1)
+                    }
+
+                    if (state.config.customPkcs12Uri != null) {
                         OutlinedButton(
-                            onClick = onPickCustomPkcs12,
+                            onClick = onResetManagedCert,
                             border = BorderStroke(1.dp, BorderDark),
+                            colors = proOutlinedButtonColors(),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
                         ) {
-                            Text("Importer .p12", color = SkyAccent)
-                        }
-                        if (state.config.customPkcs12Uri != null) {
-                            OutlinedButton(
-                                onClick = onResetManagedCert,
-                                border = BorderStroke(1.dp, BorderDark),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(44.dp)
-                            ) {
-                                Text("Auto-signé", color = TextSecondary)
-                            }
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = null,
+                                tint = AmberWarn,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Revenir au certificat auto-signé", color = TextPrimary, maxLines = 1)
                         }
                     }
                 }
@@ -524,7 +591,7 @@ fun SecurityScreen(
                             label = { Text("Clients max") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -534,7 +601,7 @@ fun SecurityScreen(
                             label = { Text("Essais max") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -544,26 +611,52 @@ fun SecurityScreen(
                             label = { Text("Blocage (s)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
                     }
 
-                    Text(
-                        text = "Au-delà de ${maxFailText.ifBlank { "5" }} tentatives échouées depuis une même adresse IP, celle-ci est bloquée pendant ${lockoutText.ifBlank { "300" }} secondes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(SurfaceRecessedDark)
+                            .border(1.dp, BorderSubtleDark, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = AmberWarn,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Règle appliquée",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                            Text(
+                                text = "Après ${maxFailText.ifBlank { "5" }} échecs depuis une même IP, celle-ci est bloquée pendant ${lockoutText.ifBlank { "300" }} s.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary
+                            )
+                        }
+                    }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = onResetBlockedIps,
                             border = BorderStroke(1.dp, BorderDark),
+                            colors = proOutlinedButtonColors(),
+                            contentPadding = PaddingValues(horizontal = 10.dp),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text("Débloquer IP", color = TextPrimary)
+                            Text("Débloquer les IP", color = TextPrimary, maxLines = 1)
                         }
                         Button(
                             onClick = {
@@ -580,9 +673,10 @@ fun SecurityScreen(
                                 containerColor = SkyAccent,
                                 contentColor = CanvasDark
                             ),
-                            modifier = Modifier.weight(1f).height(46.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
-                            Text("Appliquer", fontWeight = FontWeight.SemiBold)
+                            Text("Appliquer", fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }

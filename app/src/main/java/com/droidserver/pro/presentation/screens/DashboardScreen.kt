@@ -3,6 +3,7 @@ package com.droidserver.pro.presentation.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,14 +30,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
@@ -56,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,10 +86,10 @@ import com.droidserver.pro.presentation.components.ProCard
 import com.droidserver.pro.presentation.components.ProDivider
 import com.droidserver.pro.presentation.components.ProSectionHeader
 import com.droidserver.pro.presentation.components.ProSegmentedBar
+import com.droidserver.pro.presentation.components.ProToggleTile
 import com.droidserver.pro.presentation.components.QrCodeCanvas
 import com.droidserver.pro.presentation.components.proSwitchColors
 import com.droidserver.pro.presentation.components.proTextFieldColors
-import com.droidserver.pro.presentation.theme.AmberSoft
 import com.droidserver.pro.presentation.theme.AmberWarn
 import com.droidserver.pro.presentation.theme.BorderDark
 import com.droidserver.pro.presentation.theme.BorderSubtleDark
@@ -96,7 +97,6 @@ import com.droidserver.pro.presentation.theme.CanvasDark
 import com.droidserver.pro.presentation.theme.CrimsonError
 import com.droidserver.pro.presentation.theme.CrimsonSoft
 import com.droidserver.pro.presentation.theme.EmeraldActive
-import com.droidserver.pro.presentation.theme.EmeraldSoft
 import com.droidserver.pro.presentation.theme.SkyAccent
 import com.droidserver.pro.presentation.theme.SkySoft
 import com.droidserver.pro.presentation.theme.SurfaceDark
@@ -233,15 +233,40 @@ fun DashboardScreen(
 
     val missingFolder = state.config.sharedFolderUri.isNullOrBlank()
     val missingCredentials = !state.hasPasswordConfigured && state.authorizedKeys.isEmpty()
+    val missingSteps = listOf(missingFolder, missingCredentials).count { it }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Console principale du serveur
+        val statusColor = when (state.runtime.status) {
+            ServerLifecycleStatus.RUNNING -> EmeraldActive
+            ServerLifecycleStatus.ERROR -> CrimsonError
+            ServerLifecycleStatus.STARTING, ServerLifecycleStatus.STOPPING -> AmberWarn
+            ServerLifecycleStatus.STOPPED -> TextPrimary
+        }
+        val statusTitle = when (state.runtime.status) {
+            ServerLifecycleStatus.RUNNING -> "En écoute"
+            ServerLifecycleStatus.STARTING -> "Démarrage…"
+            ServerLifecycleStatus.STOPPING -> "Arrêt…"
+            ServerLifecycleStatus.ERROR -> "Erreur"
+            ServerLifecycleStatus.STOPPED -> "Arrêté"
+        }
+        val statusSubtitle = when (state.runtime.status) {
+            ServerLifecycleStatus.RUNNING -> "Visible sur ${state.runtime.localIpAddress}"
+            ServerLifecycleStatus.STARTING -> "Ouverture des ports en cours…"
+            ServerLifecycleStatus.STOPPING -> "Fermeture des connexions…"
+            ServerLifecycleStatus.ERROR -> "Le démarrage a échoué"
+            ServerLifecycleStatus.STOPPED -> if (missingFolder || missingCredentials) {
+                "Complétez la configuration ci-dessous"
+            } else {
+                "Prêt à partager vos fichiers"
+            }
+        }
         val heroBorderColor = when (state.runtime.status) {
             ServerLifecycleStatus.RUNNING -> EmeraldActive.copy(alpha = 0.55f)
             ServerLifecycleStatus.ERROR -> CrimsonError.copy(alpha = 0.6f)
@@ -271,7 +296,7 @@ fun DashboardScreen(
                         )
                     )
                     .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -279,15 +304,9 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        val statusColor = when (state.runtime.status) {
-                            ServerLifecycleStatus.RUNNING -> EmeraldActive
-                            ServerLifecycleStatus.ERROR -> CrimsonError
-                            ServerLifecycleStatus.STARTING, ServerLifecycleStatus.STOPPING -> AmberWarn
-                            ServerLifecycleStatus.STOPPED -> TextPrimary
-                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -300,34 +319,26 @@ fun DashboardScreen(
                             Text(
                                 text = "CONSOLE SERVEUR",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted
+                                color = TextMuted,
+                                maxLines = 1
                             )
                         }
                         Text(
-                            text = state.runtime.status.label,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = statusColor
+                            text = statusTitle,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = statusColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = when (state.runtime.status) {
-                                ServerLifecycleStatus.RUNNING ->
-                                    "En écoute sur ${state.runtime.localIpAddress}"
-                                ServerLifecycleStatus.STARTING -> "Ouverture des ports en cours…"
-                                ServerLifecycleStatus.STOPPING -> "Fermeture des connexions…"
-                                ServerLifecycleStatus.ERROR -> "Le démarrage a échoué"
-                                ServerLifecycleStatus.STOPPED -> if (missingFolder || missingCredentials) {
-                                    "Complétez la configuration ci-dessous"
-                                } else {
-                                    "Prêt à partager vos fichiers"
-                                }
-                            },
+                            text = statusSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
                     }
 
-                    // Adresse IP locale cliquable pour copier + rafraîchir
-                    Column(
+                    // Adresse IP locale : appui pour copier, icône pour actualiser
+                    Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
                             .background(SurfaceRecessedDark)
@@ -336,15 +347,15 @@ fun DashboardScreen(
                                 clipboard.setText(AnnotatedString(state.runtime.localIpAddress))
                                 copiedIp = true
                             }
-                            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                        horizontalAlignment = Alignment.End
+                            .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (copiedIp) "IP COPIÉE" else "IP LOCALE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (copiedIp) EmeraldActive else TextMuted
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = if (copiedIp) "IP COPIÉE" else "IP LOCALE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (copiedIp) EmeraldActive else TextMuted
+                            )
                             Text(
                                 text = state.runtime.localIpAddress,
                                 style = MaterialTheme.typography.labelMedium,
@@ -352,22 +363,22 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = SkyAccent
                             )
-                            IconButton(
-                                onClick = onRefreshIp,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Actualiser l'IP",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                        }
+                        IconButton(
+                            onClick = onRefreshIp,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Actualiser l'IP",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
 
-                // Grille de télémétrie temps réel (3 tuiles alignées)
+                // Télémétrie temps réel (3 tuiles compactes, sans icônes pour rester lisibles à 360 dp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -376,21 +387,18 @@ fun DashboardScreen(
                         label = "Clients",
                         value = state.runtime.activeConnections.toString(),
                         accent = if (state.runtime.activeConnections > 0) EmeraldActive else TextPrimary,
-                        icon = Icons.Default.Dns,
                         modifier = Modifier.weight(1f)
                     )
                     TelemetryTile(
                         label = "Réception",
                         value = Formatters.formatSpeed(state.runtime.uploadBytesPerSecond),
                         accent = SkyAccent,
-                        icon = Icons.Default.ArrowDownward,
                         modifier = Modifier.weight(1f)
                     )
                     TelemetryTile(
                         label = "Envoi",
                         value = Formatters.formatSpeed(state.runtime.downloadBytesPerSecond),
                         accent = TextPrimary,
-                        icon = Icons.Default.ArrowUpward,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -398,7 +406,7 @@ fun DashboardScreen(
                 if (state.runtime.totalBytesTransferred > 0L) {
                     Text(
                         text = "Volume cumulé cette session : ${Formatters.formatBytes(state.runtime.totalBytesTransferred)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
                 }
@@ -434,7 +442,7 @@ fun DashboardScreen(
                         onClick = if (isRunning) onStop else onStart,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
+                            .height(54.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isRunning) CrimsonError else EmeraldActive,
@@ -459,7 +467,7 @@ fun DashboardScreen(
                         } else {
                             "Serveur local chiffré · Aucun compte cloud requis"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -470,29 +478,44 @@ fun DashboardScreen(
         // 2. Checklist de configuration rapide (uniquement si quelque chose manque)
         if (!isRunning && (missingFolder || missingCredentials)) {
             ProCard(
-                containerColor = AmberWarn.copy(alpha = 0.06f),
-                borderColor = AmberWarn.copy(alpha = 0.28f)
+                containerColor = SurfaceDark,
+                borderColor = AmberWarn.copy(alpha = 0.35f)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = AmberWarn,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Configuration requise avant démarrage",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = AmberWarn
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AmberWarn.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = AmberWarn,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Terminez la configuration",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = "$missingSteps étape${if (missingSteps > 1) "s" else ""} avant de pouvoir démarrer le serveur",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 }
                 if (missingFolder) {
                     SetupActionRow(
                         icon = Icons.Default.FolderOpen,
-                        title = "Choisir le dossier partagé (SAF)",
+                        title = "Choisir le dossier partagé",
                         subtitle = "Aucun dossier Android sélectionné",
                         onClick = onNavigateToStorage
                     )
@@ -527,70 +550,111 @@ fun DashboardScreen(
             }
 
             ProCard {
-                ProSectionHeader(
-                    title = "Accès client rapide",
-                    subtitle = "WinSCP · FileZilla · OpenSSH · QR Code",
-                    icon = Icons.Default.Terminal,
-                    iconTint = SkyAccent,
-                    trailing = {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SkySoft)
-                                .border(1.dp, SkyAccent.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
-                                .clickable { qrDialogTarget = primaryLabel to primaryUri }
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.QrCode2,
-                                    contentDescription = "Afficher le QR Code",
-                                    tint = SkyAccent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "QR",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SkyAccent
-                                )
-                            }
-                        }
-                    }
-                )
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SkyAccent.copy(alpha = 0.11f))
+                            .border(1.dp, SkyAccent.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Terminal,
+                            contentDescription = null,
+                            tint = SkyAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Accès client rapide",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "WinSCP · FileZilla · OpenSSH",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SkySoft)
+                            .border(1.dp, SkyAccent.copy(alpha = 0.32f), RoundedCornerShape(12.dp))
+                            .clickable { qrDialogTarget = primaryLabel to primaryUri }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCode2,
+                            contentDescription = "Afficher le QR Code",
+                            tint = SkyAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "QR",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SkyAccent
+                        )
+                    }
+                }
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(SurfaceRecessedDark)
-                        .border(1.dp, BorderDark, RoundedCornerShape(12.dp))
+                        .border(1.dp, BorderDark, RoundedCornerShape(14.dp))
                         .clickable {
                             clipboard.setText(AnnotatedString(quickCmd))
                             copiedSftpCmd = true
                         }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "COMMANDE DE CONNEXION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextMuted,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1
+                        )
+                        Icon(
+                            imageVector = if (copiedSftpCmd) Icons.Default.Check else Icons.Default.ContentCopy,
+                            contentDescription = "Copier la commande de connexion",
+                            tint = if (copiedSftpCmd) EmeraldActive else TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Text(
                         text = quickCmd,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
                         color = SkyAccent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = if (copiedSftpCmd) Icons.Default.Check else Icons.Default.ContentCopy,
-                        contentDescription = "Copier la commande de connexion",
-                        tint = if (copiedSftpCmd) EmeraldActive else TextSecondary,
-                        modifier = Modifier.size(18.dp)
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+
                 Text(
                     text = "Utilisateur : ${state.username} · Dossier : ${state.config.sharedFolderName}",
                     style = MaterialTheme.typography.bodySmall,
@@ -601,7 +665,7 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Protocoles réseau
+        // 4. Protocoles réseau (une tuile par protocole)
         ProCard {
             ProSectionHeader(
                 title = "Protocoles réseau",
@@ -610,159 +674,151 @@ fun DashboardScreen(
                 iconTint = SkyAccent
             )
 
-            ProtocolRowItem(
-                name = "SFTP",
-                tag = "SSHv2 chiffré",
-                portText = "Port ${state.config.sftpPort}",
-                activeInRuntime = state.runtime.sftpStatus.active,
-                checked = state.config.sftpEnabled,
-                enabled = !isRunning,
-                accentColor = EmeraldActive,
-                onCheckedChange = onToggleSftp
-            )
-
-            ProDivider()
-
-            ProtocolRowItem(
-                name = "FTPS",
-                tag = state.config.ftpsMode.label,
-                portText = "Port ${state.config.ftpsPort}",
-                activeInRuntime = state.runtime.ftpsStatus.active,
-                checked = state.config.ftpsEnabled,
-                enabled = !isRunning,
-                accentColor = SkyAccent,
-                onCheckedChange = onToggleFtps
-            )
-
-            AnimatedVisibility(visible = state.config.ftpsEnabled) {
-                ProSegmentedBar(
-                    options = listOf(
-                        FtpsMode.EXPLICIT to "Explicite (AUTH TLS)",
-                        FtpsMode.IMPLICIT to "Implicite (TLS direct)"
-                    ),
-                    selected = state.config.ftpsMode,
-                    onSelect = onSetFtpsMode,
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProtocolTile(
+                    name = "SFTP",
+                    tag = "SSHv2 chiffré",
+                    portText = "Port ${state.config.sftpPort}",
+                    activeInRuntime = state.runtime.sftpStatus.active,
+                    checked = state.config.sftpEnabled,
                     enabled = !isRunning,
-                    modifier = Modifier.padding(top = 4.dp)
+                    accentColor = EmeraldActive,
+                    onCheckedChange = onToggleSftp
+                )
+
+                ProtocolTile(
+                    name = "FTPS",
+                    tag = state.config.ftpsMode.label,
+                    portText = "Port ${state.config.ftpsPort}",
+                    activeInRuntime = state.runtime.ftpsStatus.active,
+                    checked = state.config.ftpsEnabled,
+                    enabled = !isRunning,
+                    accentColor = SkyAccent,
+                    onCheckedChange = onToggleFtps,
+                    extraContent = if (state.config.ftpsEnabled) {
+                        {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ProSegmentedBar(
+                                    options = listOf(
+                                        FtpsMode.EXPLICIT to "Explicite",
+                                        FtpsMode.IMPLICIT to "Implicite"
+                                    ),
+                                    selected = state.config.ftpsMode,
+                                    onSelect = onSetFtpsMode,
+                                    enabled = !isRunning
+                                )
+                                Text(
+                                    text = if (state.config.ftpsMode == FtpsMode.EXPLICIT) {
+                                        "Explicite : chiffrement après la négociation AUTH TLS (recommandé)."
+                                    } else {
+                                        "Implicite : TLS dès l'ouverture du port (clients compatibles)."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                )
+
+                ProtocolTile(
+                    name = "FTP",
+                    tag = if (state.config.ftpEnabled) "Non chiffré · réseau local uniquement" else "Désactivé par défaut",
+                    portText = "Port ${state.config.ftpPort}",
+                    activeInRuntime = state.runtime.ftpStatus.active,
+                    checked = state.config.ftpEnabled,
+                    enabled = !isRunning,
+                    accentColor = AmberWarn,
+                    isWarning = state.config.ftpEnabled,
+                    onCheckedChange = onRequestToggleFtp
                 )
             }
-
-            ProDivider()
-
-            ProtocolRowItem(
-                name = "FTP",
-                tag = if (state.config.ftpEnabled) "Non chiffré · Réseau local uniquement" else "Désactivé par défaut",
-                portText = "Port ${state.config.ftpPort}",
-                activeInRuntime = state.runtime.ftpStatus.active,
-                checked = state.config.ftpEnabled,
-                enabled = !isRunning,
-                accentColor = AmberWarn,
-                isWarning = state.config.ftpEnabled,
-                onCheckedChange = onRequestToggleFtp
-            )
         }
 
-        // 4B. Automatisation, découverte mDNS & performance Wi-Fi
+        // 5. Automatisation, découverte mDNS & performance Wi-Fi
         ProCard {
             ProSectionHeader(
-                title = "Automatisation & Performance",
-                subtitle = "mDNS · Wi-Fi faible latence · Arrêt auto",
+                title = "Automatisation & performance",
+                subtitle = "mDNS · Wi-Fi faible latence · arrêt auto",
                 icon = Icons.Default.Bolt,
                 iconTint = EmeraldActive
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Découverte réseau mDNS / Bonjour",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Annonce SFTP/FTPS automatiquement sur le Wi-Fi local",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
-                Switch(
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProToggleTile(
+                    title = "Découverte mDNS / Bonjour",
+                    subtitle = "Annonce SFTP/FTPS automatiquement sur le Wi-Fi local",
                     checked = state.config.mdnsDiscoveryEnabled,
                     enabled = !isRunning,
-                    colors = proSwitchColors(SkyAccent),
+                    accent = SkyAccent,
                     onCheckedChange = onSetMdnsDiscovery
                 )
-            }
 
-            ProDivider()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Maintien CPU + Wi-Fi haute performance",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "Évite les coupures écran éteint (WakeLock + WifiLock)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
-                Switch(
+                ProToggleTile(
+                    title = "Maintien actif (CPU + Wi-Fi)",
+                    subtitle = "Évite les coupures écran éteint (WakeLock + WifiLock)",
                     checked = state.config.keepAwakeDuringTransfers,
                     enabled = !isRunning,
-                    colors = proSwitchColors(EmeraldActive),
+                    accent = EmeraldActive,
                     onCheckedChange = onSetKeepAwake
                 )
-            }
 
-            ProDivider()
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceRecessedDark,
+                    border = BorderStroke(1.dp, BorderSubtleDark),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Arrêt automatique",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Sans connexion active, pendant",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                        ProSegmentedBar(
+                            options = listOf(
+                                0 to "Jamais",
+                                15 to "15 min",
+                                30 to "30 min",
+                                60 to "60 min"
+                            ),
+                            selected = state.config.idleAutoStopMinutes,
+                            onSelect = onSetIdleAutoStopMinutes
+                        )
+                    }
+                }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Arrêt automatique sans connexion active",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-                ProSegmentedBar(
-                    options = listOf(
-                        0 to "Jamais",
-                        15 to "15 min",
-                        30 to "30 min",
-                        60 to "60 min"
-                    ),
-                    selected = state.config.idleAutoStopMinutes,
-                    onSelect = onSetIdleAutoStopMinutes
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SurfaceRecessedDark)
-                    .border(1.dp, BorderSubtleDark, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AmberWarn.copy(alpha = 0.07f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Bolt,
                         contentDescription = null,
                         tint = AmberWarn,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Astuce : ajoutez la tuile « Nocturne » dans les Paramètres Rapides Android pour démarrer le serveur en 1 geste.",
+                        text = "Astuce : ajoutez la tuile « Nocturne » dans les Paramètres rapides Android pour démarrer le serveur en 1 geste.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -770,34 +826,85 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Réglages avancés des ports (Accordéon propre)
+        // 6. Réglages avancés des ports (accordéon propre)
         ProCard {
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (portsExpanded) 180f else 0f,
+                label = "portsChevron"
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { portsExpanded = !portsExpanded },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { portsExpanded = !portsExpanded }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ProSectionHeader(
-                    title = "Configuration des ports",
-                    subtitle = "SFTP ${state.config.sftpPort} · FTPS ${state.config.ftpsPort} · Passif ${state.config.passivePortStart}-${state.config.passivePortEnd}",
-                    icon = Icons.Default.Tune,
-                    iconTint = TextSecondary,
-                    trailing = {
-                        Icon(
-                            imageVector = if (portsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = "Déplier les ports",
-                            tint = TextSecondary
-                        )
-                    }
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SurfaceRecessedDark)
+                        .border(1.dp, BorderSubtleDark, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = if (portsExpanded) SkyAccent else TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Configuration des ports",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "SFTP ${state.config.sftpPort} · FTPS ${state.config.ftpsPort} · FTP ${state.config.ftpPort}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Plage passive ${state.config.passivePortStart} – ${state.config.passivePortEnd}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(SurfaceRecessedDark),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = if (portsExpanded) "Replier les ports" else "Déplier les ports",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(20.dp).rotate(chevronRotation)
+                    )
+                }
             }
 
             AnimatedVisibility(visible = portsExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ProDivider()
 
+                    Text(
+                        text = "PORTS D'ÉCOUTE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = sftpPortText,
@@ -806,7 +913,7 @@ fun DashboardScreen(
                             enabled = !isRunning,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -817,7 +924,7 @@ fun DashboardScreen(
                             enabled = !isRunning,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -828,12 +935,17 @@ fun DashboardScreen(
                             enabled = !isRunning,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
                     }
 
+                    Text(
+                        text = "PLAGE PASSIVE (FTP / FTPS)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = passiveStartText,
@@ -842,7 +954,7 @@ fun DashboardScreen(
                             enabled = !isRunning,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -853,28 +965,20 @@ fun DashboardScreen(
                             enabled = !isRunning,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = proTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Mode actif FTP / FTPS", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
-                            Text("Désactivé recommandé derrière un NAT Wi-Fi", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                        }
-                        Switch(
-                            checked = state.config.activeModeEnabled,
-                            enabled = !isRunning,
-                            colors = proSwitchColors(SkyAccent),
-                            onCheckedChange = onSetActiveMode
-                        )
-                    }
+                    ProToggleTile(
+                        title = "Mode actif FTP / FTPS",
+                        subtitle = "Désactivé recommandé derrière un NAT Wi-Fi",
+                        checked = state.config.activeModeEnabled,
+                        enabled = !isRunning,
+                        accent = SkyAccent,
+                        onCheckedChange = onSetActiveMode
+                    )
 
                     Button(
                         onClick = {
@@ -888,12 +992,12 @@ fun DashboardScreen(
                             portsExpanded = false
                         },
                         enabled = !isRunning,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SkyAccent,
                             contentColor = CanvasDark
                         ),
-                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
                         Text("Enregistrer les ports", fontWeight = FontWeight.SemiBold)
                     }
@@ -944,39 +1048,26 @@ private fun TelemetryTile(
     label: String,
     value: String,
     accent: Color,
-    icon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(SurfaceRecessedDark)
-            .border(1.dp, BorderDark.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 11.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .border(1.dp, BorderSubtleDark, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent.copy(alpha = 0.85f),
-                    modifier = Modifier.size(13.dp)
-                )
-            }
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-                maxLines = 1
-            )
-        }
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
             color = accent,
@@ -996,49 +1087,52 @@ private fun SetupActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SurfaceRecessedDark.copy(alpha = 0.85f))
-            .border(1.dp, BorderDark, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(SurfaceRecessedDark)
+            .border(1.dp, AmberWarn.copy(alpha = 0.20f), RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(AmberWarn.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(AmberWarn.copy(alpha = 0.10f))
-                    .border(1.dp, AmberWarn.copy(alpha = 0.25f), RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = AmberWarn,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = AmberWarn,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
         }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = AmberWarn
+            tint = AmberWarn,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
 
 @Composable
-private fun ProtocolRowItem(
+private fun ProtocolTile(
     name: String,
     tag: String,
     portText: String,
@@ -1047,89 +1141,121 @@ private fun ProtocolRowItem(
     enabled: Boolean,
     accentColor: Color,
     isWarning: Boolean = false,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    extraContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f).padding(end = 10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        if (checked) accentColor.copy(alpha = 0.12f) else SurfaceRecessedDark
-                    )
-                    .border(
-                        1.dp,
-                        if (checked) accentColor.copy(alpha = 0.30f) else BorderDark,
-                        RoundedCornerShape(14.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isWarning) Icons.Default.Warning else Icons.Default.Shield,
-                    contentDescription = null,
-                    tint = if (checked) accentColor else TextMuted,
-                    modifier = Modifier.size(19.dp)
-                )
+        shape = RoundedCornerShape(16.dp),
+        color = SurfaceRecessedDark,
+        border = BorderStroke(
+            width = 1.dp,
+            color = when {
+                activeInRuntime -> accentColor.copy(alpha = 0.55f)
+                checked -> accentColor.copy(alpha = 0.28f)
+                else -> BorderSubtleDark
             }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ),
+        tonalElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(
+                            if (checked) accentColor.copy(alpha = 0.14f) else SurfaceElevatedDark.copy(alpha = 0.55f)
+                        )
+                        .border(
+                            1.dp,
+                            if (checked) accentColor.copy(alpha = 0.30f) else BorderSubtleDark,
+                            RoundedCornerShape(13.dp)
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = TextPrimary
+                    Icon(
+                        imageVector = if (isWarning) Icons.Default.Warning else Icons.Default.Shield,
+                        contentDescription = null,
+                        tint = if (checked) accentColor else TextMuted,
+                        modifier = Modifier.size(20.dp)
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(SurfaceRecessedDark)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = portText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (activeInRuntime) EmeraldActive else TextMuted
+                            text = name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (checked) TextPrimary else TextSecondary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(SurfaceElevatedDark.copy(alpha = 0.7f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = portText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (activeInRuntime) EmeraldActive else TextMuted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (activeInRuntime) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(EmeraldActive)
+                            )
+                        }
+                        Text(
+                            text = if (activeInRuntime) "En écoute · $tag" else tag,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when {
+                                activeInRuntime -> EmeraldActive
+                                isWarning -> AmberWarn
+                                else -> TextSecondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (activeInRuntime) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(EmeraldActive)
-                        )
-                    }
-                    Text(
-                        text = if (activeInRuntime) "En écoute · $tag" else tag,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isWarning) AmberWarn else TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Switch(
+                    checked = checked,
+                    enabled = enabled,
+                    colors = proSwitchColors(accentColor),
+                    onCheckedChange = onCheckedChange
+                )
+            }
+
+            if (extraContent != null) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 4.dp)
+                        .height(1.dp)
+                        .background(BorderSubtleDark)
+                )
+                Spacer(Modifier.height(10.dp))
+                Column(modifier = Modifier.fillMaxWidth().padding(end = 4.dp)) {
+                    extraContent()
                 }
             }
         }
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            colors = proSwitchColors(accentColor),
-            onCheckedChange = onCheckedChange
-        )
     }
 }
