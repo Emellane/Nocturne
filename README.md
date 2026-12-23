@@ -53,27 +53,28 @@ A static, dependency-free bilingual showcase site lives in [`site/`](site/index.
 
 ### Deploying the website (GitHub Pages)
 
-Deployment is prepared with [`.github/workflows/pages.yml`](.github/workflows/pages.yml). On every push to `main` that changes `site/` (or the workflow itself), and on manual `workflow_dispatch`, the workflow:
+The showcase site is live at **https://emellane.github.io/Nocturne/** — English at `/`, French at `/fr.html`.
 
-1. checks out the repository and bundles `site/` as the downloadable `nocturne-site` artifact;
-2. when GitHub Pages is enabled for the repository, builds the Pages artifact and deploys it with GitHub Actions.
+- **Current Pages source:** branch deployment (`build_type: legacy`) from the `gh-pages` branch, which holds the contents of `site/` at its root plus `.nojekyll`. Pushing to `gh-pages` triggers a Pages build and does not use Actions runners.
+- **Prepared Actions workflow:** [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs on pushes to `main` that change `site/` or the workflow, and on manual `workflow_dispatch`. It bundles `site/` as the downloadable `nocturne-site` artifact, and — when Pages is configured with **Source: GitHub Actions** — uploads the Pages artifact and deploys it; otherwise it skips the deploy job with a notice.
 
-The site is then served from `https://emellane.github.io/Nocturne/` — English at `/`, French at `/fr.html`.
+**Updating the live site:** commit your changes under `site/` on `main`, then publish the snapshot to `gh-pages`:
 
-**Current status (blocked on GitHub plan/settings):** live deployment cannot run on this private repository as-is:
+```bash
+python scripts/publish_pages.py
+```
 
-- GitHub Pages refuses to be enabled: `POST /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}` answers HTTP 422, *"Your current plan does not support GitHub Pages for this repository."*
-- GitHub Actions does not start either: every run — including a minimal `echo ok` smoke workflow — ends in `startup_failure` with zero jobs, so no artifact is uploaded and no deploy step executes. The workflow file itself passes `actionlint`.
+The script snapshots the current contents of `site/` into a single commit on `gh-pages` and pushes it to `origin`; GitHub Pages rebuilds within a minute or two.
 
-To go live:
+**Known account limitation:** GitHub Actions runners currently refuse to start jobs for this account with the annotation *"The job was not started because your account is locked due to a billing issue."* (Before the repository was made public, runs also ended in `startup_failure` with zero jobs.) Until the billing issue is resolved in **Settings → Billing and plans**, workflow runs cannot upload artifacts or deploy, which is why the live site is served from `gh-pages` instead.
 
-1. Make the repository public, or move it to a GitHub plan/account state that supports GitHub Actions and Pages for private repositories.
-2. Enable Pages with GitHub Actions as the source: **Settings → Pages → Build and deployment → Source: GitHub Actions** (or `POST /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}`).
+**Switching to Actions-based deployment (optional, once Actions can run):**
+
+1. Resolve the billing issue so Actions jobs can start.
+2. Set **Settings → Pages → Build and deployment → Source → GitHub Actions** (or `PUT /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}`).
 3. Push any change under `site/`, or run **Actions → Deploy showcase site → Run workflow**.
 
-The workflow then bundles `site/` as the `nocturne-site` artifact and — once Pages is enabled — deploys it at `https://emellane.github.io/Nocturne/` (English at `/`, French at `/fr.html`). If Actions can run while Pages is still disabled, the workflow succeeds and skips the deploy job with a notice.
-
-In the meantime `site/` stays previewable locally and can be served as-is by any static host — there is no build step and every link is relative.
+The workflow then deploys `site/` on every push that touches it. The site also stays previewable locally (`start site\index.html`, `start site\fr.html`) and can be served as-is by any static host — there is no build step and every link is relative.
 
 ## Requirements
 
@@ -182,4 +183,4 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 
 ## License
 
-Private repository — all rights reserved.
+Public repository — all rights reserved. The source code is publicly visible for viewing and reference; no license is granted for reuse or redistribution.

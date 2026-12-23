@@ -26,16 +26,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Check GitHub Pages availability
+      - name: Check GitHub Pages build type
         id: pages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+          build_type="$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.build_type' 2>/dev/null || true)"
+          if [ "$build_type" = "workflow" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=GitHub Pages not enabled::GitHub Pages is not enabled for this repository. Enable it in Settings -> Pages with source \"GitHub Actions\" once the repository is public or on a plan that supports Pages for private repositories."
+            echo "::notice title=GitHub Pages not configured for Actions::GitHub Pages is not set to deploy from GitHub Actions (build_type: ${build_type:-none}). Set Settings -> Pages -> Build and deployment -> Source to \"GitHub Actions\" to enable automatic deployment; the gh-pages branch currently serves the live site."
           fi
 
       - name: Bundle site files
