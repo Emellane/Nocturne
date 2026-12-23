@@ -5,7 +5,6 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -93,13 +92,6 @@ class SafTreeResolver @Inject constructor(
 
         metaCache[key] = CachedMeta(queried, now)
         return queried
-    }
-
-    fun getRootDocument(treeUriString: String?): DocumentFile? {
-        if (treeUriString.isNullOrBlank()) return null
-        val uri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return null
-        val root = DocumentFile.fromTreeUri(context, uri) ?: return null
-        return if (root.exists() && root.isDirectory && root.canRead()) root else null
     }
 
     fun normalizeSegments(rawPath: String): List<String> {

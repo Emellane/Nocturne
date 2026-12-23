@@ -60,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -86,10 +85,8 @@ import com.droidserver.pro.presentation.theme.SkyAccent
 import com.droidserver.pro.presentation.theme.SkySoft
 import com.droidserver.pro.presentation.theme.SurfaceDark
 import com.droidserver.pro.presentation.theme.SurfaceElevatedDark
-import com.droidserver.pro.presentation.theme.SurfaceRecessedDark
 import com.droidserver.pro.presentation.theme.TextMuted
 import com.droidserver.pro.presentation.theme.TextPrimary
-import com.droidserver.pro.presentation.theme.TextSecondary
 import dagger.hilt.android.AndroidEntryPoint
 
 private data class BottomTab(val label: String, val icon: ImageVector)

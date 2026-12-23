@@ -50,7 +50,7 @@ Toute modification de l'application incrémente la version **avant** la compilat
 - script dédié : `python scripts/bump_version.py` (affiche la nouvelle version et le nom d'APK conseillé `nocturne-<versionName>-debug.apk`) ;
 - l'APK est livré et déposé sous `nocturne-<versionName>-debug.apk` (l'ancien fichier de version est retiré du dossier de partage).
 
-Version actuelle : **1.0.6** (`versionCode = 7`).
+Version actuelle : **1.0.7** (`versionCode = 8`).
 
 ## 3. Compilation Release signée
 
