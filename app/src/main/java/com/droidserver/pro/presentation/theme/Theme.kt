@@ -10,27 +10,27 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Palette « monochrome » : noirs profonds et gris argentés, sans couleur d'accent.
-val CanvasDark = Color(0xFF060606)
-val SurfaceDark = Color(0xFF121212)
-val SurfaceRecessedDark = Color(0xFF0C0C0C)
-val SurfaceElevatedDark = Color(0xFF1B1B1B)
-val BorderDark = Color(0xFF2A2A2A)
-val BorderSubtleDark = Color(0xFF1E1E1E)
+// Palette « ardoise douce » : gris anthracite lisibles et accents pastel non agressifs.
+val CanvasDark = Color(0xFF16171B)
+val SurfaceDark = Color(0xFF1E2026)
+val SurfaceRecessedDark = Color(0xFF111216)
+val SurfaceElevatedDark = Color(0xFF272A32)
+val BorderDark = Color(0xFF3A3F4A)
+val BorderSubtleDark = Color(0xFF2B2F38)
 
-// Accents en niveaux de gris : argent clair (principal), gris moyen (actif), gris sourd (alerte).
-val SkyAccent = Color(0xFFE8E8E8)
-val SkySoft = Color(0xFF282828)
-val EmeraldActive = Color(0xFFC6C6C6)
-val EmeraldSoft = Color(0xFF1F1F1F)
-val AmberWarn = Color(0xFF9E9E9E)
-val AmberSoft = Color(0xFF232323)
-val CrimsonError = Color(0xFFFFFFFF)
-val CrimsonSoft = Color(0xFF262626)
+// Accents pastel : bleu pervenche (principal), menthe (actif), pêche (alerte), rose poudré (erreur).
+val SkyAccent = Color(0xFFAFC8F2)
+val SkySoft = Color(0xFF2A3242)
+val EmeraldActive = Color(0xFFB3DECB)
+val EmeraldSoft = Color(0xFF243631)
+val AmberWarn = Color(0xFFE9C9A6)
+val AmberSoft = Color(0xFF3A3025)
+val CrimsonError = Color(0xFFEBAEB4)
+val CrimsonSoft = Color(0xFF3C2A2D)
 
-val TextPrimary = Color(0xFFF5F5F5)
-val TextSecondary = Color(0xFFA8A8A8)
-val TextMuted = Color(0xFF6F6F6F)
+val TextPrimary = Color(0xFFF1F2F5)
+val TextSecondary = Color(0xFFB6BBC6)
+val TextMuted = Color(0xFF8A909C)
 
 private val NocturneDarkColorScheme = darkColorScheme(
     primary = SkyAccent,
