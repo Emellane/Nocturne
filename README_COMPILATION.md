@@ -5,7 +5,8 @@ Application Android (Kotlin / Jetpack Compose) qui transforme le téléphone en 
 
 - Nom affiché : **Nocturne**
 - Package : `com.droidserver.pro`
-- Thème : sombre **obsidienne** aux accents **cyan / aube** (Material 3)
+- Thème : sombre **noir et gris** monochrome (dégradés de gris neutres, Material 3)
+- Icône : mosaïque de 136 petits cubes 3D en argent et graphite
 - Android 14+ minimum (`minSdk = 34`, `targetSdk = 35`)
 
 ## 1. Prérequis

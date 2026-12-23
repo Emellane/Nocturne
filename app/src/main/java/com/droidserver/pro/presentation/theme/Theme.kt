@@ -10,38 +10,39 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Palette « obsidienne » : noirs profonds, gris froids et accents néon maîtrisés.
-val CanvasDark = Color(0xFF050608)
-val SurfaceDark = Color(0xFF0C0E13)
-val SurfaceRecessedDark = Color(0xFF080A0E)
-val SurfaceElevatedDark = Color(0xFF141821)
-val BorderDark = Color(0xFF202631)
-val BorderSubtleDark = Color(0xFF151A22)
+// Palette « monochrome » : noirs profonds et gris argentés, sans couleur d'accent.
+val CanvasDark = Color(0xFF060606)
+val SurfaceDark = Color(0xFF121212)
+val SurfaceRecessedDark = Color(0xFF0C0C0C)
+val SurfaceElevatedDark = Color(0xFF1B1B1B)
+val BorderDark = Color(0xFF2A2A2A)
+val BorderSubtleDark = Color(0xFF1E1E1E)
 
-val SkyAccent = Color(0xFF4CC9F0)
-val SkySoft = Color(0xFF0A2430)
-val EmeraldActive = Color(0xFF34D399)
-val EmeraldSoft = Color(0xFF0A2620)
-val AmberWarn = Color(0xFFF5B544)
-val AmberSoft = Color(0xFF2A1F0C)
-val CrimsonError = Color(0xFFF87171)
-val CrimsonSoft = Color(0xFF2B1317)
+// Accents en niveaux de gris : argent clair (principal), gris moyen (actif), gris sourd (alerte).
+val SkyAccent = Color(0xFFE8E8E8)
+val SkySoft = Color(0xFF282828)
+val EmeraldActive = Color(0xFFC6C6C6)
+val EmeraldSoft = Color(0xFF1F1F1F)
+val AmberWarn = Color(0xFF9E9E9E)
+val AmberSoft = Color(0xFF232323)
+val CrimsonError = Color(0xFFFFFFFF)
+val CrimsonSoft = Color(0xFF262626)
 
-val TextPrimary = Color(0xFFF4F6F9)
-val TextSecondary = Color(0xFFA1ACBA)
-val TextMuted = Color(0xFF5F6B7A)
+val TextPrimary = Color(0xFFF5F5F5)
+val TextSecondary = Color(0xFFA8A8A8)
+val TextMuted = Color(0xFF6F6F6F)
 
 private val NocturneDarkColorScheme = darkColorScheme(
     primary = SkyAccent,
-    onPrimary = Color(0xFF031820),
+    onPrimary = CanvasDark,
     primaryContainer = SkySoft,
-    onPrimaryContainer = SkyAccent,
+    onPrimaryContainer = TextPrimary,
     secondary = EmeraldActive,
-    onSecondary = Color(0xFF032015),
+    onSecondary = CanvasDark,
     secondaryContainer = EmeraldSoft,
     onSecondaryContainer = EmeraldActive,
     tertiary = AmberWarn,
-    onTertiary = Color(0xFF2B1B00),
+    onTertiary = CanvasDark,
     background = CanvasDark,
     onBackground = TextPrimary,
     surface = SurfaceDark,
@@ -51,7 +52,7 @@ private val NocturneDarkColorScheme = darkColorScheme(
     outline = BorderDark,
     outlineVariant = BorderSubtleDark,
     error = CrimsonError,
-    onError = Color.White
+    onError = CanvasDark
 )
 
 private val NocturneTypography = Typography(

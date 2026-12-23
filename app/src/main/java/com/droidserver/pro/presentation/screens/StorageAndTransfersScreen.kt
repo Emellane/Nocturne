@@ -1093,7 +1093,7 @@ fun StorageAndTransfersScreen(
                         onDeleteEntry(target.virtualPath)
                         deleteTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = CanvasDark)
                 ) {
                     Text("Supprimer", fontWeight = FontWeight.SemiBold)
                 }
@@ -1124,7 +1124,7 @@ fun StorageAndTransfersScreen(
                         selectedPaths = emptySet()
                         showBatchDeleteConfirm = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = CanvasDark)
                 ) {
                     Text("Supprimer tout", fontWeight = FontWeight.SemiBold)
                 }
@@ -1156,7 +1156,7 @@ fun StorageAndTransfersScreen(
                         onDeleteTransferFile(tr)
                         deleteTransferTarget = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = CrimsonError, contentColor = CanvasDark)
                 ) {
                     Text("Supprimer", fontWeight = FontWeight.SemiBold)
                 }

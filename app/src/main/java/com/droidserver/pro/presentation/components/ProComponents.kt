@@ -272,7 +272,7 @@ fun proSwitchColors(activeColor: Color = SkyAccent): SwitchColors = SwitchDefaul
 )
 
 /**
- * Marque pixelisée Nocturne : deux flèches de transfert (montée émeraude / descente cyan)
+ * Marque pixelisée Nocturne : deux flèches de transfert (montée argent / descente graphite)
  * composées de 136 petits cubes 3D sur une grille 20×20, identiques à l'icône de l'application.
  * Chaque cube possède une tranche sombre, une face colorée et un reflet clair en haut à gauche.
  */
@@ -366,19 +366,19 @@ fun PixelLogo(
 
             drawCubeArrow(
                 cells = upCells,
-                shadow = Color(0xFF0A6B55),
-                main = Color(0xFF34D399),
-                bright = Color(0xFF6EE7B7),
-                deep = Color(0xFF10B981),
-                highlight = Color(0xFFA7F3D0)
+                shadow = Color(0xFF4A4A4A),
+                main = Color(0xFFC9C9C9),
+                bright = Color(0xFFE8E8E8),
+                deep = Color(0xFF858585),
+                highlight = Color(0xFFFFFFFF)
             )
             drawCubeArrow(
                 cells = downCells,
-                shadow = Color(0xFF0B5E82),
-                main = Color(0xFF38BDF8),
-                bright = Color(0xFF7DD3FC),
-                deep = Color(0xFF0EA5E9),
-                highlight = Color(0xFFBAE6FD)
+                shadow = Color(0xFF242424),
+                main = Color(0xFF8E8E8E),
+                bright = Color(0xFFB0B0B0),
+                deep = Color(0xFF555555),
+                highlight = Color(0xFFD6D6D6)
             )
         }
     }

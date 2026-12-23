@@ -438,7 +438,7 @@ fun DashboardScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isRunning) CrimsonError else EmeraldActive,
-                            contentColor = if (isRunning) Color.White else CanvasDark
+                            contentColor = CanvasDark
                         )
                     ) {
                         Icon(
