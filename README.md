@@ -44,6 +44,13 @@ Nocturne turns an Android phone into a local file server. Built with **Kotlin** 
 python docs/mockups/generate_mockups.py
 ```
 
+## Showcase Website
+
+A static, dependency-free showcase site lives in [`site/`](site/index.html). Open `site/index.html` directly in a browser — there is no build step and no server required (on Windows: `start site\index.html`).
+
+- **Contents:** hero with a phone fan, highlights, feature cards, screenshot gallery with lightbox, security model, tech stack, download links and FAQ.
+- Files: `site/index.html` (markup), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies).
+
 ## Requirements
 
 - **Android Studio Ladybug (2024.2+)** or newer
@@ -146,6 +153,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
 - [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
 - [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
+- [site/index.html](site/index.html) — static showcase website for Nocturne
 
 ## License
 
