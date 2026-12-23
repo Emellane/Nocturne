@@ -24,6 +24,26 @@ Nocturne turns an Android phone into a local file server. Built with **Kotlin** 
 - Activity log with per-entry severity badges, filtering and a confirmed clear action.
 - Foreground service with persistent notification (and a quick-settings tile) so the server keeps running in the background on Android 14+.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="Nocturne — dark soft-slate server console shown on three phone screens: storage, server dashboard and security" width="100%">
+</p>
+
+| Server console | Protocols &amp; automation | Storage &amp; files |
+| :---: | :---: | :---: |
+| ![Server console](docs/screenshots/01-server.png) | ![Protocols and automation](docs/screenshots/02-protocols.png) | ![Storage and files](docs/screenshots/03-storage.png) |
+| *Live status, telemetry and quick client access* | *SFTP, explicit FTPS and FTP tiles, mDNS and idle auto-stop* | *SAF shared folder, file browser and quick actions* |
+| **Transfer history** | **Security &amp; access** | **Activity log** |
+| ![Transfer history](docs/screenshots/04-transfers.png) | ![Security and access](docs/screenshots/05-security.png) | ![Activity log](docs/screenshots/06-logs.png) |
+| *Received and sent files with open, share and delete* | *Encrypted credentials, allowed auth methods and brute-force guard* | *Severity badges, filters and confirmed clear action* |
+
+> **Note:** these images are high-fidelity mockups of the 1.0.8 Jetpack Compose UI, rendered from the self-contained HTML/CSS source in [`docs/mockups/nocturne-mockup.html`](docs/mockups/nocturne-mockup.html). No Android device or emulator was attached when they were produced. Regenerate every PNG with:
+
+```bash
+python docs/mockups/generate_mockups.py
+```
+
 ## Requirements
 
 - **Android Studio Ladybug (2024.2+)** or newer
@@ -125,6 +145,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 - [README_COMPILATION.md](README_COMPILATION.md) — build guide
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
 - [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
+- [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
 
 ## License
 
