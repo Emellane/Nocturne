@@ -38,9 +38,19 @@ Sur Windows PowerShell :
 L'APK généré se trouve à : `app/build/outputs/apk/debug/app-debug.apk`
 
 ```bash
-cp app/build/outputs/apk/debug/app-debug.apk nocturne-1.0.0-debug.apk
-adb install -r nocturne-1.0.0-debug.apk
+cp app/build/outputs/apk/debug/app-debug.apk nocturne-<versionName>-debug.apk
+adb install -r nocturne-<versionName>-debug.apk
 ```
+
+## 2 bis. Versionnement
+
+Toute modification de l'application incrémente la version **avant** la compilation :
+
+- `versionCode` + 1 et patch de `versionName` + 1 (ex. `1.0.6` → `1.0.7`) dans `app/build.gradle.kts` ;
+- script dédié : `python scripts/bump_version.py` (affiche la nouvelle version et le nom d'APK conseillé `nocturne-<versionName>-debug.apk`) ;
+- l'APK est livré et déposé sous `nocturne-<versionName>-debug.apk` (l'ancien fichier de version est retiré du dossier de partage).
+
+Version actuelle : **1.0.6** (`versionCode = 7`).
 
 ## 3. Compilation Release signée
 
