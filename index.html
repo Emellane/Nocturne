@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nocturne — Android FTP / FTPS / SFTP server</title>
+  <meta name="description" content="Nocturne turns your Android phone into a private local SFTP, explicit FTPS and FTP server. Dark Material 3 console, Storage Access Framework, no root required.">
+  <meta name="theme-color" content="#16171B">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Nocturne — Your phone, a private file server.">
+  <meta property="og:description" content="A dark, soft-slate console for SFTP, explicit FTPS and FTP on Android 14+, built with Kotlin and Jetpack Compose.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:image" content="assets/screenshots/overview.png">
+  <link rel="alternate" hreflang="en" href="index.html">
+  <link rel="alternate" hreflang="fr" href="fr.html">
+  <link rel="alternate" hreflang="x-default" href="index.html">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7.2" cy="7.5" r=".9" fill="currentColor" stroke="none"/><circle cx="7.2" cy="16.5" r=".9" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.2l2 2.2H18a2.5 2.5 0 0 1 2.5 2.5v6.8A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-9Z"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 5-5-5-5"/><path d="M12 19h8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8"/><path d="m15.5 7.5 2.5 2.5"/><path d="m18 5 2 2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 9a13 13 0 0 1 17 0"/><path d="M6.5 12.5a8.5 8.5 0 0 1 11 0"/><path d="M9.5 16a4 4 0 0 1 5 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3z"/><path d="M20 14v2"/><path d="M14 20h2"/><path d="M19 19h2v2h-2z"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8h15"/><path d="m15 4 4 4-4 4"/><path d="M20 16H5"/><path d="m9 12-4 4 4 4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.4"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.6" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><circle cx="12" cy="17" r=".95" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.7 4.8L18.5 9.5l-4.8 1.7L12 16l-1.7-4.8L5.5 9.5l4.8-1.7L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <div class="container nav-wrap">
+      <a class="brand" href="#top" aria-label="Nocturne — back to top">
+        <img src="assets/logo.svg" width="38" height="38" alt="">
+        <span class="brand-name">Nocturne</span>
+        <span class="brand-ver">1.0.8</span>
+      </a>
+
+      <nav class="nav" id="primary-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#security">Security</a>
+        <a href="#stack">Stack</a>
+        <a href="#faq">FAQ</a>
+        <div class="nav-lang" role="group" aria-label="Language">
+          <a href="index.html" lang="en" hreflang="en" aria-current="page">English</a>
+          <a href="fr.html" lang="fr" hreflang="fr">Français</a>
+        </div>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="index.html" lang="en" hreflang="en" aria-current="page">EN</a>
+          <a href="fr.html" lang="fr" hreflang="fr">FR</a>
+        </div>
+        <a class="btn btn-ghost btn-sm btn-hide-sm" href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#download">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+          <span>Download</span>
+        </a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="pill pill-mint"><span class="dot"></span> v1.0.8 released · Android 14+</span>
+          <p class="eyebrow">Android · FTP / FTPS / SFTP server</p>
+          <h1 id="hero-title">Your phone,<br><span class="grad">a private file server.</span></h1>
+          <p class="lead">
+            Nocturne turns your Android phone into a local <strong>SFTP</strong>, <strong>explicit FTPS</strong> and
+            <strong>FTP</strong> server — wrapped in a dark, soft-slate Material 3 console. Built with Kotlin and
+            Jetpack Compose on the Storage Access Framework. <strong>No root required.</strong>
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#download">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Download 1.0.8
+              <span class="btn-meta">10.0 MB</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="#screenshots">
+              See it in action
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+          </div>
+
+          <ul class="hero-badges" aria-label="At a glance">
+            <li>SFTP</li>
+            <li>Explicit FTPS</li>
+            <li>FTP</li>
+            <li class="dim">Android 14+</li>
+            <li class="dim">No root</li>
+          </ul>
+
+          <div class="terminal-card">
+            <div class="terminal-head">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="terminal-title">Quick client access</span>
+              <button class="copy-btn" type="button" data-copy="sftp -P 2222 android@192.168.1.50" data-label="Copy command">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
+                <span>Copy</span>
+              </button>
+            </div>
+            <code class="terminal-line"><span class="prompt">$</span> sftp -P 2222 android@192.168.1.50</code>
+            <p class="terminal-foot">Or scan the built-in QR code straight from the dashboard.</p>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="phone-stage">
+            <div class="float-chip chip-a" aria-hidden="true"><span class="dot"></span> En ligne · 2</div>
+            <div class="float-chip chip-b" aria-hidden="true">SFTP :2222</div>
+            <div class="float-chip chip-c" aria-hidden="true">FTPS :2121</div>
+
+            <figure class="phone phone-a">
+              <img src="assets/screenshots/03-storage.png" alt="Nocturne storage and file browser screen" width="1080" height="2400">
+            </figure>
+            <figure class="phone phone-b">
+              <img src="assets/screenshots/01-server.png" alt="Nocturne server console dashboard with live telemetry" width="1080" height="2400" fetchpriority="high">
+            </figure>
+            <figure class="phone phone-c">
+              <img src="assets/screenshots/05-security.png" alt="Nocturne security and access screen" width="1080" height="2400">
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stats band -->
+    <section class="stats-band" aria-label="Nocturne at a glance">
+      <div class="container stats-grid">
+        <div class="stat">
+          <span class="stat-k">3</span>
+          <span class="stat-t">protocols in one console</span>
+          <span class="stat-d">SFTP · explicit FTPS · FTP</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">0</span>
+          <span class="stat-t">root permissions needed</span>
+          <span class="stat-d">Scoped storage via SAF</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">100%</span>
+          <span class="stat-t">local to your network</span>
+          <span class="stat-d">No cloud, no account</span>
+        </div>
+        <div class="stat">
+          <span class="stat-k">10 MB</span>
+          <span class="stat-t">signed release APK</span>
+          <span class="stat-d">R8 minified · v1.0.8</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="section">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Features</p>
+          <h2>Everything a pocket server needs.</h2>
+          <p class="section-lead">One console for protocols, storage, security and history — designed for the phone in your pocket.</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-sky"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span>
+            <h3>Three protocols, one console</h3>
+            <p>Real protocol engines on their own ports: SFTP over SSH, explicit (and implicit) FTPS over TLS, and plain FTP. Each protocol has a live tile with listening state and port.</p>
+            <ul class="ticks">
+              <li>Apache MINA SSHD for SFTP</li>
+              <li>Apache FtpServer for FTPS &amp; FTP</li>
+              <li>Per-protocol start / stop tiles</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-mint"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg></span>
+            <h3>Live telemetry &amp; quick access</h3>
+            <p>Active clients, receive and send throughput and session volume update in real time. A copy-ready connection command and a built-in QR code get clients connected in seconds.</p>
+            <ul class="ticks">
+              <li>Clients, receive, send &amp; volume counters</li>
+              <li>One-tap copy of the SFTP command</li>
+              <li>QR code for WinSCP, FileZilla, OpenSSH</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-amber"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span>
+            <h3>SAF storage &amp; file browser</h3>
+            <p>Choose any shared folder as the server root, read-only or read-write, through the Storage Access Framework. Browse it like a file manager — search, create folders, import, rename.</p>
+            <ul class="ticks">
+              <li>Read-only or read &amp; write access</li>
+              <li>Search, sort and refresh in place</li>
+              <li>Rename, delete and share from the list</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-rose"><svg class="icon" aria-hidden="true"><use href="#i-transfer"/></svg></span>
+            <h3>Transfer history &amp; activity log</h3>
+            <p>Every received and sent file is listed with protocol, size, path and timestamp — open, share or delete it, or clear history with confirmation. The audit log records sessions, files and alerts with severity badges.</p>
+            <ul class="ticks">
+              <li>Open, share &amp; delete received / sent files</li>
+              <li>Filter by IP, protocol or message</li>
+              <li>INFO, ALERTE, SÉCURITÉ, ERREUR levels</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-sky"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <h3>Security &amp; access control</h3>
+            <p>Passwords are stored encrypted with PBKDF2-HMAC-SHA256, and you decide which authentication methods are allowed. SSH public keys, an editable TLS certificate, brute-force protection and firewall rules round it out.</p>
+            <ul class="ticks">
+              <li>Password and SSH public-key auth</li>
+              <li>Self-signed TLS certificate controls</li>
+              <li>Brute-force guard after repeated failures</li>
+            </ul>
+          </article>
+
+          <article class="feature-card reveal">
+            <span class="feature-icon tone-mint"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+            <h3>Automation &amp; background service</h3>
+            <p>mDNS / Bonjour announces the server on your Wi-Fi, low-latency mode keeps transfers responsive and idle auto-stop saves battery. A foreground service with persistent notification keeps it alive screen-off.</p>
+            <ul class="ticks">
+              <li>mDNS discovery &amp; idle auto-stop</li>
+              <li>Persistent notification + quick-settings tile</li>
+              <li>1.0.8: lazy lists, isolated telemetry, R8</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section id="screenshots" class="section section-alt">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Product tour</p>
+          <h2>Designed in the dark.</h2>
+          <p class="section-lead">Six screens, one calm palette: anthracite surfaces, pastel mint and periwinkle accents, generous spacing and readable monospace details.</p>
+        </header>
+
+        <div class="shot-grid">
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/01-server.png" data-title="Server console" data-caption="Live status, telemetry, start / stop control and quick client access.">
+            <span class="shot-frame"><img src="assets/screenshots/01-server.png" alt="Server console screen: listening status, clients, throughput and quick access command" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">01</span>
+              <span class="shot-name">Server console</span>
+              <span class="shot-desc">Live status, telemetry and quick client access</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/02-protocols.png" data-title="Protocols &amp; automation" data-caption="SFTP, FTPS and FTP tiles with ports and listening state, plus mDNS and idle auto-stop.">
+            <span class="shot-frame"><img src="assets/screenshots/02-protocols.png" alt="Protocols screen: SFTP, FTPS with explicit and implicit choice, FTP, and automation options" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">02</span>
+              <span class="shot-name">Protocols &amp; automation</span>
+              <span class="shot-desc">SFTP, FTPS / FTP tiles, mDNS and idle auto-stop</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/03-storage.png" data-title="Storage &amp; files" data-caption="Shared folder access mode, file browser toolbar and the SAF-backed file list.">
+            <span class="shot-frame"><img src="assets/screenshots/03-storage.png" alt="Storage screen: shared folder controls and file browser listing folders and image files" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">03</span>
+              <span class="shot-name">Storage &amp; files</span>
+              <span class="shot-desc">SAF shared folder, file browser and quick actions</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/04-transfers.png" data-title="Transfer history" data-caption="Received and sent files with open, share and delete actions, filters and clear history.">
+            <span class="shot-frame"><img src="assets/screenshots/04-transfers.png" alt="Transfer history screen: received and sent files with open, share and delete buttons" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">04</span>
+              <span class="shot-name">Transfer history</span>
+              <span class="shot-desc">Received and sent files with open, share and delete</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/05-security.png" data-title="Security &amp; access" data-caption="Encrypted credentials, allowed authentication methods and brute-force protection.">
+            <span class="shot-frame"><img src="assets/screenshots/05-security.png" alt="Security screen: encrypted credentials form and allowed access methods" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">05</span>
+              <span class="shot-name">Security &amp; access</span>
+              <span class="shot-desc">Encrypted credentials, auth methods and protection</span>
+            </span>
+          </button>
+
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/06-logs.png" data-title="Activity log" data-caption="Sessions, file events and security alerts with severity badges, filters and a confirmed clear action.">
+            <span class="shot-frame"><img src="assets/screenshots/06-logs.png" alt="Activity log screen: entries with severity badges, IP address, protocol and timestamps" width="1080" height="2400" loading="lazy"></span>
+            <span class="shot-meta">
+              <span class="shot-num">06</span>
+              <span class="shot-name">Activity log</span>
+              <span class="shot-desc">Severity badges, filters and confirmed clear action</span>
+            </span>
+          </button>
+        </div>
+
+        <p class="mockup-note">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+          <span>These images are high-fidelity mockups of the 1.0.8 Jetpack Compose UI, rendered from the self-contained HTML/CSS source in <code>docs/mockups/nocturne-mockup.html</code>. No Android device or emulator was attached when they were produced. The app UI is in French, as in production.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section id="security" class="section">
+      <div class="container security-grid">
+        <div class="security-copy">
+          <p class="eyebrow">Security</p>
+          <h2>Locked down by default.</h2>
+          <p class="section-lead">A file server on your phone should not be a door left open. Nocturne keeps credentials encrypted, lets you choose exactly which ways in are allowed and watches for brute-force attempts.</p>
+
+          <ul class="check-list">
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Encrypted credentials</strong><span>Password hashed with PBKDF2-HMAC-SHA256 and stored encrypted on device.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>SSH public-key authentication</strong><span>Add your Ed25519, RSA or ECDSA public key and connect to SFTP without a password.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>TLS certificate controls</strong><span>Inspect, regenerate or replace the self-signed certificate used by FTPS, with separate public key (SSH) and certificate tabs.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Brute-force guard &amp; firewall</strong><span>Repeated failed logins get the source IP blocked temporarily; firewall rules restrict who can reach the server.</span></div>
+            </li>
+            <li>
+              <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong>Per-method access switches</strong><span>Enable or disable password and public-key methods independently, and watch every attempt in the activity log.</span></div>
+            </li>
+          </ul>
+        </div>
+
+        <aside class="vault-card reveal" aria-label="Access policy summary">
+          <div class="vault-head">
+            <span class="vault-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+            <div>
+              <h3>Access policy</h3>
+              <p>How Nocturne protects the door</p>
+            </div>
+            <span class="pill pill-mint vault-pill"><span class="dot"></span> Protected</span>
+          </div>
+
+          <div class="vault-row">
+            <div>
+              <strong>Password login</strong>
+              <span>PBKDF2-HMAC-SHA256 · encrypted at rest</span>
+            </div>
+            <span class="switch on" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>SSH public key</strong>
+              <span>SFTP · Ed25519 / RSA / ECDSA</span>
+            </div>
+            <span class="switch on" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>FTPS encryption</strong>
+              <span>Explicit TLS after AUTH · implicit available</span>
+            </div>
+            <span class="switch on" aria-hidden="true"><span></span></span>
+          </div>
+          <div class="vault-row">
+            <div>
+              <strong>Plain FTP</strong>
+              <span>Disabled by default · opt-in only</span>
+            </div>
+            <span class="switch" aria-hidden="true"><span></span></span>
+          </div>
+
+          <div class="vault-note">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+            <p><strong>Failed attempts are logged.</strong> After repeated failures the source IP is blocked temporarily and a <code>SÉCURITÉ</code> entry appears in the activity log.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Stack -->
+    <section id="stack" class="section section-alt">
+      <div class="container">
+        <header class="section-head">
+          <p class="eyebrow">Under the hood</p>
+          <h2>Modern Android, end to end.</h2>
+          <p class="section-lead">Kotlin and Jetpack Compose all the way down, proven protocol engines underneath, and an R8-shrunk release build with a baseline profile.</p>
+        </header>
+
+        <div class="stack-grid">
+          <div class="stack-item reveal">
+            <span class="stack-k">Kotlin</span>
+            <span class="stack-v">Language &amp; coroutines</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Jetpack Compose</span>
+            <span class="stack-v">Declarative UI · Material 3</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Apache MINA SSHD</span>
+            <span class="stack-v">SFTP engine &amp; SFTP subsystem</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Apache FtpServer</span>
+            <span class="stack-v">Explicit FTPS &amp; FTP engine</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">BouncyCastle</span>
+            <span class="stack-v">EdDSA, TLS &amp; cryptography</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Storage Access Framework</span>
+            <span class="stack-v">Scoped storage, no root</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">Hilt</span>
+            <span class="stack-v">Dependency injection</span>
+          </div>
+          <div class="stack-item reveal">
+            <span class="stack-k">R8 + Baseline Profile</span>
+            <span class="stack-v">Shrinking &amp; startup performance</span>
+          </div>
+        </div>
+
+        <div class="specs-bar" aria-label="Build facts">
+          <span><em>Package</em> com.droidserver.pro</span>
+          <span><em>Version</em> 1.0.8 (9)</span>
+          <span><em>Android</em> 14+ · minSdk 34</span>
+          <span><em>Target</em> SDK 35</span>
+          <span><em>ABIs</em> arm64-v8a · armeabi-v7a · x86 · x86_64</span>
+        </div>
+
+        <div class="release-note reveal">
+          <span class="release-tag">New in 1.0.8</span>
+          <p>Isolated telemetry recomposition so the dashboard no longer redraws the whole screen, lazy lists and a cached SAF file browser, plus a minified R8 release build with a baseline profile. The APK drops to roughly 10 MB.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section id="download" class="section section-download">
+      <div class="container download-grid">
+        <div class="download-copy">
+          <p class="eyebrow">Download</p>
+          <h2>Take Nocturne for a spin.</h2>
+          <p class="section-lead">Version 1.0.8 — signed release APK for Android 14 and newer. Everything runs on your phone and your local network.</p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="https://github.com/Emellane/Nocturne/releases/download/v1.0.8/nocturne-1.0.8-release.apk" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Download APK
+              <span class="btn-meta">10.0 MB</span>
+            </a>
+            <a class="btn btn-secondary btn-lg" href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">
+              Release notes
+              <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+            </a>
+          </div>
+
+          <p class="fineprint">
+            <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+            <span>The repository and release assets are private. Sign in with an authorized GitHub account to download the APK.</span>
+          </p>
+
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>Uninstall an existing debug build</strong>
+                <p>The release APK is signed with its own release key and cannot be installed over the debug version. Uninstalling resets app settings.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <strong>Download the APK on the phone</strong>
+                <p>Open the GitHub release page, download <code>nocturne-1.0.8-release.apk</code>, then allow installation from that source when prompted.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <strong>Start the server and connect</strong>
+                <p>Pick a shared folder, start the server, then copy the <code>sftp</code> command or scan the QR code from a computer on the same Wi-Fi.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <aside class="download-card reveal">
+          <div class="download-card-head">
+            <img src="assets/logo.svg" width="52" height="52" alt="">
+            <div>
+              <strong>Nocturne 1.0.8</strong>
+              <span>Release APK · Android 14+</span>
+            </div>
+          </div>
+
+          <dl class="fact-list">
+            <div><dt>Package</dt><dd><code>com.droidserver.pro</code></dd></div>
+            <div><dt>Version</dt><dd><code>1.0.8</code> <span class="dim">(versionCode 9)</span></dd></div>
+            <div><dt>Min. Android</dt><dd>Android 14 · API 34</dd></div>
+            <div><dt>Target SDK</dt><dd>API 35</dd></div>
+            <div><dt>File size</dt><dd>10,492,943 bytes</dd></div>
+            <div><dt>Signature</dt><dd>RSA 2048 · APK Signature Scheme v3</dd></div>
+            <div class="fact-sha">
+              <dt>SHA-256</dt>
+              <dd>
+                <code class="sha">a74a1d0e842d869dacfb9c616d8ec359adf6c3d75c733c2755e131ed98da3f30</code>
+                <button class="copy-btn" type="button" data-copy="a74a1d0e842d869dacfb9c616d8ec359adf6c3d75c733c2755e131ed98da3f30" data-label="Copy checksum" aria-label="Copy SHA-256 checksum">
+                  <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>
+                </button>
+              </dd>
+            </div>
+          </dl>
+
+          <a class="btn btn-secondary download-card-link" href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
+            View repository on GitHub
+            <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>
+          </a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="container faq-wrap">
+        <header class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2>Good to know.</h2>
+        </header>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>Does Nocturne require root? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>No. Storage goes through Android's Storage Access Framework: you pick a shared folder and Nocturne reads and writes inside that scope only, exactly like a document provider app.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>What is the difference between SFTP, FTPS and FTP? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>SFTP runs over SSH (default port 2222) and supports password or public-key login. FTPS is FTP wrapped in TLS (default port 2121) — explicit TLS is recommended, implicit TLS is also selectable. Plain FTP (default port 2122) is disabled by default and only enabled if you opt in.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why can't I install the release APK over the debug build? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Android only lets an app update another build signed with the same key. The debug APK and the release APK use different signing keys, so Android refuses the install. Uninstall the debug app first — app settings will be reset.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does it keep serving with the screen off? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Yes. Nocturne runs a foreground service with a persistent notification and a quick-settings tile, so it keeps running in the background on Android 14+. You can stop the server straight from the notification.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Where do transferred files go? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Files land in the shared folder you selected in the Storage tab. The Transfers tab lists received and sent files with their protocol, size and path, so you can open, share or delete them directly from the app.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Is my data sent to any cloud service? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>No. Nocturne is a local server: clients connect directly to your phone's IP address on your Wi-Fi network. There is no account, no analytics and no cloud relay; logs and transfer history stay on the device.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why are the screenshots mockups? <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>The screenshots are high-fidelity HTML/CSS mockups of the 1.0.8 Jetpack Compose interface rendered to PNG, produced without an attached device or emulator. The source lives in <code>docs/mockups/nocturne-mockup.html</code> and every screen matches the palette, typography, layout and French UI copy of the app.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Nocturne — back to top">
+          <img src="assets/logo.svg" width="38" height="38" alt="">
+          <span class="brand-name">Nocturne</span>
+        </a>
+        <p>Your phone, a private file server. Dark Material 3 console for SFTP, explicit FTPS and FTP on Android 14+.</p>
+        <div class="footer-pills">
+          <span class="pill">v1.0.8</span>
+          <span class="pill">com.droidserver.pro</span>
+        </div>
+      </div>
+
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#security">Security</a>
+        <a href="#stack">Tech stack</a>
+        <a href="#faq">FAQ</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Project</h4>
+        <a href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">GitHub repository</a>
+        <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">Release v1.0.8</a>
+        <a href="https://github.com/Emellane/Nocturne#screenshots" target="_blank" rel="noopener">README gallery</a>
+        <a href="#download">Download APK</a>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <span>© 2026 Nocturne · Private project — all rights reserved.</span>
+      <span class="footer-fine">Screenshots are high-fidelity mockups of the 1.0.8 UI.</span>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="Screenshot viewer">
+    <div class="lightbox-inner">
+      <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close screenshot viewer">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <button class="lightbox-nav lightbox-prev" id="lightbox-prev" type="button" aria-label="Previous screenshot">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg>
+      </button>
+      <figure class="lightbox-figure">
+        <img id="lightbox-img" alt="">
+        <figcaption>
+          <span class="lightbox-count" id="lightbox-count">1 / 6</span>
+          <strong id="lightbox-title"></strong>
+          <span id="lightbox-caption"></span>
+        </figcaption>
+      </figure>
+      <button class="lightbox-nav lightbox-next" id="lightbox-next" type="button" aria-label="Next screenshot">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+    </div>
+  </dialog>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
