@@ -1,0 +1,130 @@
+# Nocturne — Android FTP / FTPS / SFTP Server
+
+Nocturne turns an Android phone into a local file server. Built with **Kotlin** and **Jetpack Compose**, it runs:
+
+- **SFTP** via Apache MINA SSHD (password or public-key authentication),
+- **explicit FTPS** and **FTP** via Apache FtpServer,
+- with storage access through the Android **Storage Access Framework (SAF)** — no root required.
+
+## Highlights
+
+- **Displayed name:** Nocturne
+- **Package:** `com.droidserver.pro`
+- **Theme:** dark *soft slate* (readable anthracite) with **pastel** accents — mint, periwinkle blue, peach and dusty rose (Material 3)
+- **Icon:** mosaic of 136 small 3D cubes in pastel mint and pastel blue on an anthracite background
+- **Minimum Android:** Android 14+ (`minSdk = 34`, `targetSdk = 35`)
+- **Current version:** **1.0.7** (`versionCode = 8`)
+
+## Features
+
+- One consolidated console: server status pill, live telemetry (bytes received/sent, active connections), start/stop button, per-protocol tiles (SFTP / FTPS / FTP) and an animated ports panel.
+- Built-in QR code and copy-ready connection command for quick client setup.
+- Storage & transfers page: SAF folder picker, card-based file browser, rename/delete with confirmation, transfer history.
+- Security page: password and SSH public-key management, auto-signed TLS certificate controls, brute-force protection and firewall rules.
+- Activity log with per-entry severity badges, filtering and a confirmed clear action.
+- Foreground service with persistent notification (and a quick-settings tile) so the server keeps running in the background on Android 14+.
+
+## Requirements
+
+- **Android Studio Ladybug (2024.2+)** or newer
+- **JDK 17** (bundled with Android Studio)
+- **Android SDK Platform 35**
+- **Android SDK Build-Tools 35.0.0+**
+
+## Build (Debug)
+
+In Android Studio:
+1. Open the project folder.
+2. Let Gradle sync the dependencies (`sshd-core`, `sshd-sftp`, `ftpserver-core`, `bcprov-jdk18on`, `bcpkix-jdk18on`, EdDSA, Hilt, Jetpack Compose).
+3. Choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+
+Command line (Linux / macOS):
+
+```bash
+./gradlew assembleDebug
+```
+
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`:
+
+```bash
+cp app/build/outputs/apk/debug/app-debug.apk nocturne-<versionName>-debug.apk
+adb install -r nocturne-<versionName>-debug.apk
+```
+
+## Versioning
+
+Every application change bumps the version **before** building:
+
+- `versionCode` + 1 and the patch component of `versionName` + 1 (e.g. `1.0.6` → `1.0.7`) in `app/build.gradle.kts`;
+- helper script: `python scripts/bump_version.py` (prints the new version and the recommended APK name `nocturne-<versionName>-debug.apk`);
+- each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder.
+
+Current version: **1.0.7** (`versionCode = 8`).
+
+## Signed Release Build
+
+### Step A — Generate a signing keystore
+
+```bash
+keytool -genkeypair -v \
+  -keystore nocturne-release.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias nocturne
+```
+
+### Step B — Build and sign
+
+```bash
+./gradlew assembleRelease
+
+$ANDROID_HOME/build-tools/35.0.0/apksigner sign \
+  --ks nocturne-release.jks \
+  --ks-key-alias nocturne \
+  --out nocturne-release.apk \
+  app/build/outputs/apk/release/app-release-unsigned.apk
+
+$ANDROID_HOME/build-tools/35.0.0/apksigner verify nocturne-release.apk
+```
+
+## Tests
+
+Run the JVM unit test suite:
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+### Recommended real-device checks (WinSCP, FileZilla, OpenSSH)
+
+1. **SFTP (OpenSSH):**
+   ```bash
+   sftp -P 2222 android@<PHONE_LOCAL_IP>
+   ```
+   Verify `ls`, `mkdir test`, `put file.bin`, `get file.bin`, `rename`, `rm`.
+2. **SFTP (public key):** paste your `~/.ssh/id_ed25519.pub` key in the **Security** tab and connect without a password.
+3. **FTPS (FileZilla):** protocol *FTP*, encryption *Require explicit FTP over TLS* (or *Implicit* if enabled), port `2121`, accept the app-generated self-signed certificate.
+4. **Android 14+ background behavior:** send the app to the background, check the persistent notification, run a large transfer (> 500 MB) and test the **Stop server** action from the notification.
+
+## SFTP Technical Notes for Android
+
+Android does not define `user.home`, `user.name` or `javax.management`. Before `org.apache.sshd.server.ServerBuilder` is loaded, `DroidServerApplication.configureAndroidSshEnvironment()`:
+
+- sets `user.home`, `user.name`, `org.apache.sshd.currentUser`, `OsUtils.setAndroid(true)`, `OsUtils.setCurrentUser("android")` and `PathUtils.setUserHomeFolderResolver(...)`;
+- replaces Android's stripped-down BouncyCastle provider with full BouncyCastle + EdDSA;
+- provides the `javax.management.ReflectionException` / `MBeanException` stubs referenced by MINA SSHD's `ExceptionUtils`;
+- pre-warms `ServerBuilder` so the real root cause surfaces on failure.
+
+## Documentation
+
+- [README_COMPILATION.md](README_COMPILATION.md) — original French build guide
+- [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes (French)
+
+## License
+
+Private repository — all rights reserved.
