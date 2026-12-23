@@ -122,8 +122,8 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 
 ## Documentation
 
-- [README_COMPILATION.md](README_COMPILATION.md) — original French build guide
-- [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes (French)
+- [README_COMPILATION.md](README_COMPILATION.md) — build guide
+- [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
 
 ## License
 

@@ -1,45 +1,45 @@
-# Nocturne — Audit UI/UX & refonte visuelle
+# Nocturne — UI/UX Audit & Visual Redesign
 
-_Périmètre : application Android Nocturne (Jetpack Compose, Material 3), 4 onglets (Serveur, Stockage, Sécurité, Journaux) + chrome de l'application._
-_Méthode : revue de code complète des écrans et composants partagés (aucun émulateur/appareil disponible pour des captures)._
+_Scope: Nocturne Android application (Jetpack Compose, Material 3), 4 tabs (Server, Storage, Security, Logs) + app chrome._
+_Method: full code review of screens and shared components (no emulator/device available for screenshots)._
 
-## 5 forces
+## 5 Strengths
 
-1. **Palette « ardoise douce » centralisée et lisible** : tokens dans `Theme.kt` (anthracite + accents pastel bleu pervenche, menthe, pêche, rose poudré), texte principal `#F1F2F5` sur `#16171B` (contraste > 15:1), surfaces textuelles secondaires conformes AA.
-2. **Écran Stockage déjà refondu** : une entité = une carte, hiérarchie nom → méta → actions, boutons teintés, barre de sélection dédiée : c'est le modèle de référence pour le reste.
-3. **Console serveur immédiatement compréhensible** : statut coloré + point pulsé, télémétrie à 3 tuiles, bouton Démarrer/Arrêter pleine largeur, pastille d'état persistante dans la barre supérieure.
-4. **Sécurité par conception visible** : avertissement explicite avant FTP non chiffré, confirmations de suppression côté Stockage, checklist de configuration qui guide vers Stockage/Sécurité.
-5. **Base technique saine** : edge-to-edge maîtrisé (insets barres système), Material 3 + icônes étendues, aucune dépendance externe, composants et thème mutualisés.
+1. **Centralized, readable "soft slate" palette**: tokens in `Theme.kt` (anthracite + pastel periwinkle blue, mint, peach, dusty rose accents), main text `#F1F2F5` on `#16171B` (contrast > 15:1), secondary text surfaces AA-compliant.
+2. **Storage screen already redesigned**: one entity = one card, hierarchy name → metadata → actions, tinted buttons, dedicated selection bar: this is the reference model for the rest.
+3. **Server console immediately understandable**: colored status + pulsing dot, 3-tile telemetry, full-width Start/Stop button, persistent status pill in the top bar.
+4. **Security by design made visible**: explicit warning before unencrypted FTP, deletion confirmations in Storage, setup checklist that guides users to Storage/Security.
+5. **Healthy technical foundation**: edge-to-edge handled properly (system bar insets), Material 3 + extended icons, no external dependencies, shared components and theme.
 
-## 10 problèmes classés (Impact / Effort)
+## 10 Ranked Issues (Impact / Effort)
 
-| # | Problème | Impact | Effort | Traitement |
+| # | Issue | Impact | Effort | Resolution |
 |---|----------|--------|--------|------------|
-| 1 | **Serveur — cartes Protocoles & Automatisation denses** : réglages hétérogènes empilés, séparés par de simples filets, faible scannabilité | Élevé | Moyen | Remplacées par des tuiles dédiées (une par protocole / réglage), sélecteur FTPS intégré à sa tuile |
-| 2 | **Serveur — télémétrie illisible à 360 dp** : icône + « RÉCEPTION » ne tiennent pas dans ~70 dp, texte tronqué | Moyen | Faible | Icônes retirées, libellés courts, valeurs agrandies (`labelLarge` monospace) |
-| 3 | **Serveur — statut peu explicite** : « Démarré » + sous-titre « En écoute sur l'IP » redondant avec la puce IP | Faible | Faible | Titres d'état explicites : En écoute / Démarrage… / Arrêt… / Erreur |
-| 4 | **Serveur — accès rapide** : cible QR ~32 dp, commande copiable sans intitulé ni affordance claire | Moyen | Faible | Bouton QR 44 dp, encart « Commande de connexion » cliquable sur 2 lignes + icône copier |
-| 5 | **Serveur — résumé des ports tronqué** sur une ligne, champs de formes 10 dp, chevron non animé | Faible | Faible | Résumé 3 lignes (ports + plage passive), chevron animé, champs 12 dp, libellés de section |
-| 6 | **Journaux — liste dans un bloc unique encastré** avec filets, incohérente avec les cartes Stockage ; message en 12 sp | Moyen | Faible | Une carte par entrée, message 14 sp, badge de niveau teinté + horodatage |
-| 7 | **Journaux — effacement de l'historique par simple icône, sans confirmation** (action irréversible) | Élevé | Faible | Bouton libellé « Effacer » + dialogue de confirmation (rose poudré) |
-| 8 | **Journaux — titre d'écran dupliqué** avec le sous-titre de la barre supérieure | Faible | Faible | En-tête « Journal d'activité » + compteur filtré / total |
-| 9 | **Sécurité — libellés ambigus ou boutons à risque de débordement** (« Auto-signé », « Importer .pub », « Débloquer les IP ») ; clés en simples lignes | Moyen | Faible | « Revenir au certificat auto-signé » pleine largeur, padding 10 dp sur les boutons jumelés, clés en cartes 14 dp |
-| 10 | **Cibles tactiles < 44 dp** (refresh IP 32 dp, actions 38 dp) et `ProEmptyState` non centré | Moyen | Faible | Cibles 44–54 dp (refresh 44, clé 44, boutons 48–54), état vide centré |
+| 1 | **Server — dense Protocols & Automation cards**: heterogeneous settings stacked and separated only by thin dividers, poor scannability | High | Medium | Replaced with dedicated tiles (one per protocol / setting), FTPS selector integrated into its tile |
+| 2 | **Server — telemetry unreadable at 360 dp**: icon + "RECEIVING" do not fit in ~70 dp, truncated text | Medium | Low | Icons removed, shorter labels, larger values (`labelLarge` monospace) |
+| 3 | **Server — unclear status**: "Started" + subtitle "Listening on IP" redundant with the IP chip | Low | Low | Explicit status titles: Listening / Starting… / Stopping… / Error |
+| 4 | **Server — quick access**: QR target ~32 dp, copyable command without a label or clear affordance | Medium | Low | 44 dp QR button, clickable 2-line "Connection command" box + copy icon |
+| 5 | **Server — port summary truncated** on one line, 10 dp shape fields, non-animated chevron | Low | Low | 3-line summary (ports + passive range), animated chevron, 12 dp fields, section labels |
+| 6 | **Logs — list in a single inset block** with dividers, inconsistent with Storage cards; 12 sp message | Medium | Low | One card per entry, 14 sp message, tinted level badge + timestamp |
+| 7 | **Logs — history cleared with a single icon, no confirmation** (irreversible action) | High | Low | Labeled "Clear" button + confirmation dialog (dusty rose) |
+| 8 | **Logs — screen title duplicated** with the top bar subtitle | Low | Low | "Activity log" header + filtered / total counter |
+| 9 | **Security — ambiguous labels or buttons at risk of overflow** ("Self-signed", "Import .pub", "Unblock IPs"); keys shown as plain lines | Medium | Low | Full-width "Revert to self-signed certificate", 10 dp padding on paired buttons, keys in 14 dp cards |
+| 10 | **Touch targets < 44 dp** (IP refresh 32 dp, 38 dp actions) and `ProEmptyState` not centered | Medium | Low | 44–54 dp targets (refresh 44, key 44, buttons 48–54), centered empty state |
 
-## 5 recommandations concrètes (priorisées)
+## 5 Concrete Recommendations (Prioritized)
 
-1. **Généraliser le vocabulaire « une entité = une carte »** : tuiles de réglage (`ProToggleTile`), cartes de liste, encarts encastrés — appliqué à Serveur, Sécurité et Journaux.
-2. **Protéger chaque action destructive** par un bouton libellé et un dialogue de confirmation (Journal : fait ; Stockage : déjà en place).
-3. **Tenir un plancher d'ergonomie** : cibles tactiles ≥ 44 dp, contenu ≥ 12 sp ; réserver `labelSmall` (11 sp monospace) aux eyebrows, badges et métadonnées.
-4. **Poursuivre la chasse aux redondances** : titres barre supérieure / écran, sous-titres tronqués, textes d'aide envahissants.
-5. **Valider sur appareil réel 360 dp** (captures des 4 onglets + TalkBack) — restant à faire faute d'émulateur.
+1. **Generalize the "one entity = one card" vocabulary**: settings tiles (`ProToggleTile`), list cards, inset boxes — applied to Server, Security, and Logs.
+2. **Protect every destructive action** with a labeled button and a confirmation dialog (Logs: done; Storage: already in place).
+3. **Maintain an ergonomics floor**: touch targets ≥ 44 dp, content ≥ 12 sp; reserve `labelSmall` (11 sp monospace) for eyebrows, badges, and metadata.
+4. **Continue hunting redundancies**: top bar / screen titles, truncated subtitles, intrusive helper text.
+5. **Validate on a real 360 dp device** (screenshots of the 4 tabs + TalkBack) — still to be done because no emulator is available.
 
-## Fichiers modifiés
+## Modified Files
 
-- `presentation/components/ProComponents.kt` : ajout de `ProToggleTile` (tuile de réglage réutilisable) et `proOutlinedButtonColors()` ; `ProEmptyState` centré.
-- `presentation/screens/DashboardScreen.kt` : console en écoute, télémétrie lisible, checklist guidée, accès rapide retravaillé, protocoles et automatisation en tuiles, ports en accordéon animé.
-- `presentation/screens/SecurityScreen.kt` : méthodes d'authentification en tuiles, clés SSH en cartes, actions TLS explicites, règle anti-force-brute mise en avant, boutons 48 dp.
-- `presentation/screens/LogsScreen.kt` : en-tête compact, suppression confirmée, journal en cartes lisibles.
-- `presentation/MainActivity.kt` : pastille d'état « En ligne » sans « · 0 » inutile.
+- `presentation/components/ProComponents.kt`: added `ProToggleTile` (reusable settings tile) and `proOutlinedButtonColors()`; centered `ProEmptyState`.
+- `presentation/screens/DashboardScreen.kt`: listening console, readable telemetry, guided checklist, reworked quick access, protocols and automation in tiles, ports in animated accordion.
+- `presentation/screens/SecurityScreen.kt`: authentication methods in tiles, SSH keys in cards, explicit TLS actions, highlighted anti-brute-force rule, 48 dp buttons.
+- `presentation/screens/LogsScreen.kt`: compact header, confirmed deletion, logs in readable cards.
+- `presentation/MainActivity.kt`: "Online" status pill without the useless "· 0".
 
-_Aucune fonctionnalité, clé, route ou signature de callback n'a été modifiée._
+_No feature, key, route, or callback signature was modified._
