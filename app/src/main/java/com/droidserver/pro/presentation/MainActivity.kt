@@ -8,8 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
@@ -20,10 +22,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,6 +108,12 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge-to-edge explicite : barres système transparentes, icônes claires sur fond noir.
+        // La TopAppBar et la barre d'onglets gèrent elles-mêmes les inserts (statut / navigation).
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
 
         setContent {
@@ -234,40 +245,53 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     topBar = {
-                        TopAppBar(
-                            title = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    PixelLogo(size = 36.dp)
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(
-                                            text = "Nocturne",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = PageTitles.getOrElse(selectedTab) { "" },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextMuted,
-                                            maxLines = 1
-                                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CanvasDark)
+                                .statusBarsPadding()
+                        ) {
+                            TopAppBar(
+                                windowInsets = WindowInsets(0, 0, 0, 0),
+                                title = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        PixelLogo(size = 36.dp)
+                                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(
+                                                text = "Nocturne",
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextPrimary
+                                            )
+                                            Text(
+                                                text = PageTitles.getOrElse(selectedTab) { "" },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextMuted,
+                                                maxLines = 1
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                            actions = {
-                                StatusPill(state = state)
-                                Spacer(Modifier.width(12.dp))
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = CanvasDark
+                                },
+                                actions = {
+                                    StatusPill(state = state)
+                                    Spacer(Modifier.width(12.dp))
+                                },
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = CanvasDark
+                                )
                             )
-                        )
+                        }
                     },
                     bottomBar = {
-                        Surface(color = CanvasDark, modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CanvasDark)
+                                .navigationBarsPadding()
+                        ) {
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
