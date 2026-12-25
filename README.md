@@ -46,25 +46,34 @@ python docs/mockups/generate_mockups.py
 
 ## Showcase Website
 
-A static, dependency-free bilingual showcase site lives in [`site/`](site/index.html): English in [`site/index.html`](site/index.html), French in [`site/fr.html`](site/fr.html), with a language switcher in the header and mobile menu. Open either file directly in a browser — there is no build step and no server required (on Windows: `start site\index.html` or `start site\fr.html`).
+A static, dependency-free bilingual showcase site lives in [`site/`](site/index.html): English in [`site/index.html`](site/index.html), French in [`site/fr.html`](site/fr.html), with a language switcher in the header and mobile menu. Open either file directly in a browser — there is no bundler and no server required (on Windows: `start site\index.html` or `start site\fr.html`).
 
 - **Contents:** hero with a phone fan, highlights, feature cards, screenshot gallery with lightbox, security model, tech stack, download links and FAQ.
-- **Files:** `site/index.html` (English markup), `site/fr.html` (French markup), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies).
+- **Files:** `site/index.html` (English markup, the source of truth), `site/fr.html` (French markup, generated), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies), `scripts/build_site.py`, `scripts/validate_site.py`, `scripts/publish_pages.py`.
+- **Editing copy:** edit `site/index.html` (English), then regenerate the French page and run the static checks:
+
+```bash
+python scripts/build_site.py
+python scripts/validate_site.py
+```
+
+- **French page generation:** [`scripts/build_site.py`](scripts/build_site.py) applies exact, counted translations to `site/index.html` and writes `site/fr.html`. It fails if the English source changed without a matching translation, and `--check` verifies that the committed `site/fr.html` is in sync (run in CI).
+- **Static checks:** [`scripts/validate_site.py`](scripts/validate_site.py) verifies markup, ids, local links and anchors, the external-link allowlist, canonical/hreflang/Open Graph/Twitter metadata and the social image dimensions.
 
 ### Deploying the website (GitHub Pages)
 
 The showcase site is live at **https://emellane.github.io/Nocturne/** — English at `/`, French at `/fr.html`.
 
 - **Current Pages source:** branch deployment (`build_type: legacy`) from the `gh-pages` branch, which holds the contents of `site/` at its root plus `.nojekyll`. Pushing to `gh-pages` triggers a Pages build and does not use Actions runners.
-- **Prepared Actions workflow:** [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs on pushes to `main` that change `site/` or the workflow, and on manual `workflow_dispatch`. It bundles `site/` as the downloadable `nocturne-site` artifact, and — when Pages is configured with **Source: GitHub Actions** — uploads the Pages artifact and deploys it; otherwise it skips the deploy job with a notice.
+- **Prepared Actions workflow:** [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs on pushes to `main` that change `site/`, the site build/validation scripts or the workflow, and on manual `workflow_dispatch`. It checks that `site/fr.html` is in sync and validates the site, bundles `site/` as the downloadable `nocturne-site` artifact, and — when Pages is configured with **Source: GitHub Actions** — uploads the Pages artifact and deploys it; otherwise it skips the deploy job with a notice.
 
-**Updating the live site:** commit your changes under `site/` on `main`, then publish the snapshot to `gh-pages`:
+**Updating the live site:** edit `site/index.html` if needed, run `python scripts/build_site.py` and `python scripts/validate_site.py`, commit the changes under `site/` on `main`, then publish the snapshot to `gh-pages`:
 
 ```bash
 python scripts/publish_pages.py
 ```
 
-The script snapshots the current contents of `site/` into a single commit on `gh-pages` and pushes it to `origin`; GitHub Pages rebuilds within a minute or two.
+The script refreshes `origin/gh-pages`, snapshots the current contents of `site/` into a single commit and pushes it with a lease; it refuses to publish when `site/` has uncommitted, untracked or ignored files (`--allow-dirty` overrides this explicitly). GitHub Pages rebuilds within a minute or two.
 
 **Known account limitation:** GitHub Actions runners currently refuse to start jobs for this account with the annotation *"The job was not started because your account is locked due to a billing issue."* (Before the repository was made public, runs also ended in `startup_failure` with zero jobs.) Until the billing issue is resolved in **Settings → Billing and plans**, workflow runs cannot upload artifacts or deploy, which is why the live site is served from `gh-pages` instead.
 
@@ -74,7 +83,7 @@ The script snapshots the current contents of `site/` into a single commit on `gh
 2. Set **Settings → Pages → Build and deployment → Source → GitHub Actions** (or `PUT /repos/Emellane/Nocturne/pages` with `{"build_type":"workflow"}`).
 3. Push any change under `site/`, or run **Actions → Deploy showcase site → Run workflow**.
 
-The workflow then deploys `site/` on every push that touches it. The site also stays previewable locally (`start site\index.html`, `start site\fr.html`) and can be served as-is by any static host — there is no build step and every link is relative.
+The workflow then deploys `site/` on every push that touches it. The site also stays previewable locally (`start site\index.html`, `start site\fr.html`) and can be served as-is by any static host — there is no bundler and every link is relative.
 
 ## Requirements
 
