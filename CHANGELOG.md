@@ -9,6 +9,7 @@ All notable changes to Nocturne are documented in this file. The project uses `M
 - Bilingual static showcase site (`site/index.html` and generated `site/fr.html`) with build, validation and `gh-pages` publishing scripts.
 - Documentation: `CONTRIBUTING.md`, `SECURITY.md`, and website/release notes in `README.md`.
 - GNU GPL v3.0 or later license (`LICENSE`), `SPDX` headers on source files, and GitHub private vulnerability reporting.
+- Android CI workflow (`.github/workflows/android.yml`) that runs `testDebugUnitTest`, builds `assembleDebug` and uploads the debug APK as an artifact; automatic `push`/`pull_request` triggers are commented out while GitHub Actions billing is blocked.
 
 ### Changed
 
