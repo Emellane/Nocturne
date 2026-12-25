@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Emellane
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build site/fr.html from the English site/index.html.
 
 Every translation is an exact, counted replacement: if the English source changes

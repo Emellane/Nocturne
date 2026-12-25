@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Emellane
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Static checks for the showcase site (site/index.html and site/fr.html).
 
 Standard library only. Verifies well-formed markup, unique ids, local links and

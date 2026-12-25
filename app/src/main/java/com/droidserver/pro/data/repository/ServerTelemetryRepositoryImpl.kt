@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Emellane
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.droidserver.pro.data.repository
 
 import com.droidserver.pro.domain.model.ServerLogEntry

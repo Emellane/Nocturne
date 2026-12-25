@@ -184,15 +184,21 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 ## Documentation
 
 - [README_COMPILATION.md](README_COMPILATION.md) — build guide
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests and pull request guidelines
+- [SECURITY.md](SECURITY.md) — private vulnerability reporting and scope
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
 - [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
 - [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
 - [site/index.html](site/index.html) — static showcase website (English)
 - [site/fr.html](site/fr.html) — static showcase website (French)
 
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, build and test commands, and pull request guidelines. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
-Nocturne is free software licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [`LICENSE`](LICENSE) for the full text.
+Nocturne is free software licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [`LICENSE`](LICENSE) for the full text. Source files carry `SPDX-License-Identifier: GPL-3.0-or-later` headers.
 
 ## Support
 

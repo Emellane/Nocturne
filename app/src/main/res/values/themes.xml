@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Emellane -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <style name="Theme.DroidServerPro" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">#16171B</item>

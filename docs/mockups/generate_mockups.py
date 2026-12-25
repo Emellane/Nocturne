@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Emellane
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generate the Nocturne 1.0.8 UI mockup, README screenshots and overview banner.
 
 The mockup is a self-contained HTML/CSS reproduction of the Jetpack Compose UI

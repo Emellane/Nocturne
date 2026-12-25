@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Emellane
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Publish the static showcase site to the gh-pages branch (GitHub Pages branch source).
 
 Snapshots the current contents of site/ into a single commit on gh-pages using git

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Emellane
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.droidserver.pro.domain.security
 
 import org.apache.sshd.common.config.keys.AuthorizedKeyEntry

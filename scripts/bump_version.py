@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Emellane
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Incrémente la version de Nocturne à chaque modification.
 
 Règle : versionCode + 1 et patch de versionName + 1 (ex. 1.0.6 -> 1.0.7).
