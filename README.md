@@ -192,4 +192,8 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 
 ## License
 
-Public repository — all rights reserved. The source code is publicly visible for viewing and reference; no license is granted for reuse or redistribution.
+Nocturne is free software licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). You can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. See [`LICENSE`](LICENSE) for the full text.
+
+## Support
+
+If you find Nocturne useful, you can support its development through [GitHub Sponsors](https://github.com/sponsors/Emellane). The funding link is configured in [`.github/FUNDING.yml`](.github/FUNDING.yml); GitHub displays the Sponsor button once GitHub Sponsors is activated on the [@Emellane](https://github.com/Emellane) account and **Settings → General → Features → Sponsorships** is enabled in this repository.

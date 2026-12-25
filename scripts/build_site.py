@@ -425,11 +425,13 @@ rep('''        <h4>Project</h4>
         <a href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">GitHub repository</a>
         <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">Release v1.0.8</a>
         <a href="https://github.com/Emellane/Nocturne#screenshots" target="_blank" rel="noopener">README gallery</a>
+        <a href="https://github.com/sponsors/Emellane" target="_blank" rel="noopener">Sponsor on GitHub</a>
         <a href="#download">Download APK</a>''',
     '''        <h4>Projet</h4>
         <a href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">Dépôt GitHub</a>
         <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">Version v1.0.8</a>
         <a href="https://github.com/Emellane/Nocturne#screenshots" target="_blank" rel="noopener">Galerie du README</a>
+        <a href="https://github.com/sponsors/Emellane" target="_blank" rel="noopener">Soutenir sur GitHub</a>
         <a href="#download">Télécharger l’APK</a>''')
 rep('<span>© 2026 Nocturne · Public repository on GitHub.</span>',
     '<span>© 2026 Nocturne · Dépôt public sur GitHub.</span>')

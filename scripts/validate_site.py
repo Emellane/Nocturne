@@ -45,6 +45,7 @@ EXPECTED_EXTERNAL = {
     "https://github.com/Emellane/Nocturne#screenshots",
     "https://github.com/Emellane/Nocturne/releases/download/v1.0.8/nocturne-1.0.8-release.apk",
     "https://github.com/Emellane/Nocturne/releases/tag/v1.0.8",
+    "https://github.com/sponsors/Emellane",
 }
 VOID = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
