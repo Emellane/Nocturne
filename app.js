@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Emellane
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /* Nocturne showcase — lightweight interactions, no dependencies. */
 (function () {
   "use strict";
