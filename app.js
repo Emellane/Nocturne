@@ -169,8 +169,14 @@
   var prevBtn = document.getElementById("lightbox-prev");
   var nextBtn = document.getElementById("lightbox-next");
   var current = 0;
+  var lightboxParts = [lightbox, lightboxImg, lightboxTitle, lightboxCaption, lightboxCount, closeBtn, prevBtn, nextBtn];
+  var lightboxReady =
+    cards.length > 0 &&
+    !!lightbox &&
+    typeof lightbox.showModal === "function" &&
+    lightboxParts.every(function (el) { return !!el; });
 
-  if (cards.length && lightbox && lightboxImg && typeof lightbox.showModal === "function") {
+  if (lightboxReady) {
     function show(index) {
       current = (index + cards.length) % cards.length;
       var card = cards[current];
@@ -202,14 +208,11 @@
     prevBtn.addEventListener("click", function () { show(current - 1); });
     nextBtn.addEventListener("click", function () { show(current + 1); });
 
+    /* Close on any click outside the screenshot and its controls (backdrop, empty figure, caption). */
     lightbox.addEventListener("click", function (event) {
       var target = event.target;
-      if (
-        target === lightbox ||
-        (target && target.classList && (target.classList.contains("lightbox-inner") || target.classList.contains("lightbox-figure")))
-      ) {
-        closeLightbox();
-      }
+      if (target && target.closest && target.closest("img, button")) return;
+      closeLightbox();
     });
 
     lightbox.addEventListener("keydown", function (event) {
