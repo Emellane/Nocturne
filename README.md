@@ -124,7 +124,8 @@ Every application change bumps the version **before** building:
 
 - `versionCode` + 1 and the patch component of `versionName` + 1 (e.g. `1.0.7` → `1.0.8`) in `app/build.gradle.kts`;
 - helper script: `python scripts/bump_version.py` (prints the new version and the recommended APK name `nocturne-<versionName>-debug.apk`);
-- each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder.
+- each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder;
+- user-visible changes are recorded under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and moved to the new version when it is released.
 
 Current version: **1.0.8** (`versionCode = 9`).
 
@@ -184,6 +185,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 ## Documentation
 
 - [README_COMPILATION.md](README_COMPILATION.md) — build guide
+- [CHANGELOG.md](CHANGELOG.md) — release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests and pull request guidelines
 - [SECURITY.md](SECURITY.md) — private vulnerability reporting and scope
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes

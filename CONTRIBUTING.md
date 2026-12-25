@@ -47,7 +47,7 @@ python scripts/validate_site.py
 ## Pull requests
 
 - Keep each change focused; avoid unrelated refactors, redesigns or dependency upgrades.
-- Update `README.md` and `README_COMPILATION.md` when behavior, build steps, scripts or the site workflow changes.
+- Update `README.md`, `CHANGELOG.md` and `README_COMPILATION.md` when behavior, build steps, scripts or the site workflow changes.
 - Edit site copy in `site/index.html`, then regenerate `site/fr.html` with `python scripts/build_site.py` and run `python scripts/validate_site.py`. Do not edit `site/fr.html` by hand.
 - Make sure `./gradlew testDebugUnitTest` and the site checks pass locally.
 - Write commit messages in English with an imperative subject line, for example `fix(sftp): reject empty paths`.
