@@ -50,7 +50,7 @@ python scripts/validate_site.py
 - Update `README.md`, `CHANGELOG.md` and `README_COMPILATION.md` when behavior, build steps, scripts or the site workflow changes.
 - Edit site copy in `site/index.html`, then regenerate `site/fr.html` with `python scripts/build_site.py` and run `python scripts/validate_site.py`. Do not edit `site/fr.html` by hand.
 - Make sure `./gradlew testDebugUnitTest` and the site checks pass locally.
-- The Android workflow (`.github/workflows/android.yml`) runs the JVM unit tests, builds the debug APK and uploads it as an artifact. Automatic `push`/`pull_request` triggers are commented out while the repository owner's GitHub Actions billing lock is active; start it manually from the Actions tab until billing is resolved.
+- The Android workflow (`.github/workflows/android.yml`) runs the JVM unit tests, Android lint, builds the debug APK and uploads it as an artifact. Automatic `push`/`pull_request` triggers are commented out while the repository owner's GitHub Actions billing lock is active; start it manually from the Actions tab until billing is resolved.
 - Write commit messages in English with an imperative subject line, for example `fix(sftp): reject empty paths`.
 - Do not commit `local.properties`, signing keystores, APKs, build outputs, `.env` files or credentials. Keep mockup screenshots regenerated with `python docs/mockups/generate_mockups.py` when the UI changes.
 
