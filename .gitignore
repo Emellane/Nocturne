@@ -29,3 +29,7 @@ local.properties
 # Logs / divers
 *.log
 *.hprof
+
+# Python
+__pycache__/
+*.py[cod]
