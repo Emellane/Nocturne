@@ -4,9 +4,11 @@
 """Static checks for the showcase site (site/index.html and site/fr.html).
 
 Standard library only. Verifies well-formed markup, unique ids, local links and
-anchors, the external-link allowlist, language metadata (lang, canonical, hreflang,
-Open Graph/Twitter URLs) and that the social image exists with the advertised PNG
-dimensions. Exits non-zero and lists every problem found.
+anchors, responsive image srcset candidates (existing WebP files whose encoded
+width matches each `w` descriptor), the external-link allowlist, language
+metadata (lang, canonical, hreflang, Open Graph/Twitter URLs) and that the social
+image exists with the advertised PNG dimensions. Exits non-zero and lists every
+problem found.
 """
 
 from __future__ import annotations
@@ -61,6 +63,7 @@ class Collector(HTMLParser):
         self.lang: str | None = None
         self.ids: list[str] = []
         self.refs: list[tuple[str, str, str]] = []
+        self.srcset: list[tuple[str, str, str, str]] = []
         self.meta: dict[str, str] = {}
         self.alternates: list[tuple[str | None, str | None]] = []
         self.canonical: list[str] = []
@@ -80,6 +83,15 @@ class Collector(HTMLParser):
             for key in ("src", "href", "data-shot"):
                 if a.get(key):
                     self.refs.append((tag, key, a[key]))
+        if a.get("srcset"):
+            for candidate in a["srcset"].split(","):
+                parts = candidate.strip().split()
+                if not parts:
+                    continue
+                url = parts[0]
+                descriptor = parts[1] if len(parts) > 1 else ""
+                self.srcset.append((tag, a.get("type", ""), url, descriptor))
+                self.refs.append((tag, "srcset", url))
         if tag == "meta":
             key = a.get("property") or a.get("name")
             if key:
@@ -129,6 +141,26 @@ def png_size(path: Path) -> tuple[int, int] | None:
     return struct.unpack(">II", data[16:24])
 
 
+def webp_size(path: Path) -> tuple[int, int] | None:
+    try:
+        with path.open("rb") as handle:
+            data = handle.read(30)
+    except OSError:
+        return None
+    if len(data) < 30 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return None
+    fourcc = data[12:16]
+    if fourcc == b"VP8X":
+        return 1 + int.from_bytes(data[24:27], "little"), 1 + int.from_bytes(data[27:30], "little")
+    if fourcc == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+        width, height = struct.unpack("<HH", data[26:30])
+        return width & 0x3FFF, height & 0x3FFF
+    if fourcc == b"VP8L" and data[20] == 0x2F:
+        bits = int.from_bytes(data[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    return None
+
+
 def check_page(name: str, spec: dict[str, str], share_size: tuple[int, int]) -> list[str]:
     problems: list[str] = []
     html = (SITE / name).read_text(encoding="utf-8")
@@ -167,6 +199,31 @@ def check_page(name: str, spec: dict[str, str], share_size: tuple[int, int]) -> 
         problems.append(f"missing local files: {sorted(set(missing_local))}")
     if missing_anchors:
         problems.append(f"missing anchors: {sorted(missing_anchors)}")
+
+    srcset_problems: list[str] = []
+    for tag, mime, url, descriptor in parser.srcset:
+        local = url.split("#", 1)[0].split("?", 1)[0]
+        if not local or SCHEME.match(local) or local.startswith("//"):
+            srcset_problems.append(f"non-local srcset candidate {url!r}")
+            continue
+        candidate = SITE / local
+        if not candidate.is_file():
+            continue  # already reported in missing_local
+        if tag == "source" and mime and mime != "image/webp":
+            continue
+        if not descriptor.endswith("w") or not descriptor[:-1].isdigit():
+            srcset_problems.append(f"srcset candidate {url!r} has no width descriptor ({descriptor!r})")
+            continue
+        expected_width = int(descriptor[:-1])
+        actual = webp_size(candidate)
+        if actual is None:
+            srcset_problems.append(f"srcset candidate {url!r} is not a readable WebP image")
+        elif actual[0] != expected_width:
+            srcset_problems.append(
+                f"srcset candidate {url!r} is {actual[0]}px wide, descriptor says {expected_width}w"
+            )
+    if srcset_problems:
+        problems.append(f"invalid srcset: {srcset_problems}")
     unexpected_external = sorted(external - EXPECTED_EXTERNAL)
     missing_external = sorted(EXPECTED_EXTERNAL - external)
     if unexpected_external:
@@ -209,7 +266,7 @@ def check_page(name: str, spec: dict[str, str], share_size: tuple[int, int]) -> 
         problems.append("twitter:image:alt is missing or empty")
 
     print(
-        f"{name}: {len(parser.refs)} refs, {len(parser.ids)} ids, "
+        f"{name}: {len(parser.refs)} refs ({len(parser.srcset)} srcset candidates), {len(parser.ids)} ids, "
         f"{len(external)} external links, {len(parser.alternates)} hreflang alternates"
     )
     return problems

@@ -27,7 +27,7 @@
   <link rel="alternate" hreflang="en" href="https://emellane.github.io/Nocturne/">
   <link rel="alternate" hreflang="fr" href="https://emellane.github.io/Nocturne/fr.html">
   <link rel="alternate" hreflang="x-default" href="https://emellane.github.io/Nocturne/">
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" href="assets/logo.png">
   <script>document.documentElement.classList.add("js");</script>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -68,7 +68,7 @@
   <header class="site-header" id="top">
     <div class="container nav-wrap">
       <a class="brand" href="#top" aria-label="Nocturne — retour en haut">
-        <img src="assets/logo.svg" width="38" height="38" alt="">
+        <img src="assets/logo.png" width="38" height="38" alt="">
         <span class="brand-name">Nocturne</span>
         <span class="brand-ver">1.0.8</span>
       </a>
@@ -162,13 +162,22 @@
             <div class="float-chip chip-c" aria-hidden="true">FTPS :2121</div>
 
             <figure class="phone phone-a">
-              <img src="assets/screenshots/03-storage.png" alt="Écran Stockage et navigateur de fichiers de Nocturne" width="1080" height="2400">
+              <picture>
+                <source type="image/webp" srcset="assets/screenshots/03-storage-360.webp 360w, assets/screenshots/03-storage-540.webp 540w, assets/screenshots/03-storage-720.webp 720w" sizes="(max-width: 552px) calc(37vw - 22px), (max-width: 600px) 182px, (max-width: 900px) 178px, (max-width: 1040px) 156px, 186px">
+                <img src="assets/screenshots/03-storage.png" alt="Écran Stockage et navigateur de fichiers de Nocturne" width="1080" height="2400">
+              </picture>
             </figure>
             <figure class="phone phone-b">
-              <img src="assets/screenshots/01-server.png" alt="Tableau de bord de la console serveur Nocturne avec télémétrie en direct" width="1080" height="2400" fetchpriority="high">
+              <picture>
+                <source type="image/webp" srcset="assets/screenshots/01-server-360.webp 360w, assets/screenshots/01-server-540.webp 540w, assets/screenshots/01-server-720.webp 720w" sizes="(max-width: 552px) calc(46vw - 25px), (max-width: 600px) 229px, (max-width: 900px) 225px, (max-width: 1040px) 200px, 237px">
+                <img src="assets/screenshots/01-server.png" alt="Tableau de bord de la console serveur Nocturne avec télémétrie en direct" width="1080" height="2400" fetchpriority="high">
+              </picture>
             </figure>
             <figure class="phone phone-c">
-              <img src="assets/screenshots/05-security.png" alt="Écran Sécurité et accès de Nocturne" width="1080" height="2400">
+              <picture>
+                <source type="image/webp" srcset="assets/screenshots/05-security-360.webp 360w, assets/screenshots/05-security-540.webp 540w, assets/screenshots/05-security-720.webp 720w" sizes="(max-width: 552px) calc(37vw - 22px), (max-width: 600px) 182px, (max-width: 900px) 178px, (max-width: 1040px) 156px, 186px">
+                <img src="assets/screenshots/05-security.png" alt="Écran Sécurité et accès de Nocturne" width="1080" height="2400">
+              </picture>
             </figure>
           </div>
         </div>
@@ -290,8 +299,8 @@
         </header>
 
         <div class="shot-grid">
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/01-server.png" data-title="Console serveur" data-caption="État en direct, télémétrie, contrôle démarrer / arrêter et accès client rapide.">
-            <span class="shot-frame"><img src="assets/screenshots/01-server.png" alt="Écran Console serveur : état d’écoute, clients, débits et commande d’accès rapide" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/01-server-720.webp" data-title="Console serveur" data-caption="État en direct, télémétrie, contrôle démarrer / arrêter et accès client rapide.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/01-server-360.webp 360w, assets/screenshots/01-server-540.webp 540w, assets/screenshots/01-server-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/01-server.png" alt="Écran Console serveur : état d’écoute, clients, débits et commande d’accès rapide" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">01</span>
               <span class="shot-name">Console serveur</span>
@@ -299,8 +308,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/02-protocols.png" data-title="Protocoles et automatisation" data-caption="Tuiles SFTP, FTPS et FTP avec ports et état d’écoute, plus mDNS et arrêt auto en cas d’inactivité.">
-            <span class="shot-frame"><img src="assets/screenshots/02-protocols.png" alt="Écran Protocoles : SFTP, FTPS avec choix explicite ou implicite, FTP et options d’automatisation" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/02-protocols-720.webp" data-title="Protocoles et automatisation" data-caption="Tuiles SFTP, FTPS et FTP avec ports et état d’écoute, plus mDNS et arrêt auto en cas d’inactivité.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/02-protocols-360.webp 360w, assets/screenshots/02-protocols-540.webp 540w, assets/screenshots/02-protocols-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/02-protocols.png" alt="Écran Protocoles : SFTP, FTPS avec choix explicite ou implicite, FTP et options d’automatisation" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">02</span>
               <span class="shot-name">Protocoles et automatisation</span>
@@ -308,8 +317,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/03-storage.png" data-title="Stockage et fichiers" data-caption="Mode d’accès au dossier partagé, barre d’outils du navigateur et liste de fichiers adossée au SAF.">
-            <span class="shot-frame"><img src="assets/screenshots/03-storage.png" alt="Écran Stockage : contrôles du dossier partagé et navigateur listant dossiers et images" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/03-storage-720.webp" data-title="Stockage et fichiers" data-caption="Mode d’accès au dossier partagé, barre d’outils du navigateur et liste de fichiers adossée au SAF.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/03-storage-360.webp 360w, assets/screenshots/03-storage-540.webp 540w, assets/screenshots/03-storage-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/03-storage.png" alt="Écran Stockage : contrôles du dossier partagé et navigateur listant dossiers et images" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">03</span>
               <span class="shot-name">Stockage et fichiers</span>
@@ -317,8 +326,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/04-transfers.png" data-title="Historique des transferts" data-caption="Fichiers reçus et envoyés avec actions ouvrir, partager et supprimer, filtres et effacement de l’historique.">
-            <span class="shot-frame"><img src="assets/screenshots/04-transfers.png" alt="Écran Historique des transferts : fichiers reçus et envoyés avec boutons ouvrir, partager et supprimer" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/04-transfers-720.webp" data-title="Historique des transferts" data-caption="Fichiers reçus et envoyés avec actions ouvrir, partager et supprimer, filtres et effacement de l’historique.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/04-transfers-360.webp 360w, assets/screenshots/04-transfers-540.webp 540w, assets/screenshots/04-transfers-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/04-transfers.png" alt="Écran Historique des transferts : fichiers reçus et envoyés avec boutons ouvrir, partager et supprimer" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">04</span>
               <span class="shot-name">Historique des transferts</span>
@@ -326,8 +335,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/05-security.png" data-title="Sécurité et accès" data-caption="Identifiants chiffrés, méthodes d’authentification autorisées et protection contre la force brute.">
-            <span class="shot-frame"><img src="assets/screenshots/05-security.png" alt="Écran Sécurité : formulaire d’identifiants chiffrés et méthodes d’accès autorisées" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/05-security-720.webp" data-title="Sécurité et accès" data-caption="Identifiants chiffrés, méthodes d’authentification autorisées et protection contre la force brute.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/05-security-360.webp 360w, assets/screenshots/05-security-540.webp 540w, assets/screenshots/05-security-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/05-security.png" alt="Écran Sécurité : formulaire d’identifiants chiffrés et méthodes d’accès autorisées" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">05</span>
               <span class="shot-name">Sécurité et accès</span>
@@ -335,8 +344,8 @@
             </span>
           </button>
 
-          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/06-logs.png" data-title="Journal d’activité" data-caption="Sessions, événements fichiers et alertes de sécurité avec badges de gravité, filtres et effacement confirmé.">
-            <span class="shot-frame"><img src="assets/screenshots/06-logs.png" alt="Écran Journal d’activité : entrées avec badges de gravité, adresse IP, protocole et horodatages" width="1080" height="2400" loading="lazy"></span>
+          <button class="shot-card reveal" type="button" data-shot="assets/screenshots/06-logs-720.webp" data-title="Journal d’activité" data-caption="Sessions, événements fichiers et alertes de sécurité avec badges de gravité, filtres et effacement confirmé.">
+            <span class="shot-frame"><picture><source type="image/webp" srcset="assets/screenshots/06-logs-360.webp 360w, assets/screenshots/06-logs-540.webp 540w, assets/screenshots/06-logs-720.webp 720w" sizes="(max-width: 392px) calc(100vw - 32px), (max-width: 600px) 360px, (max-width: 680px) calc(50vw - 29px), (max-width: 900px) calc(50vw - 37px), (max-width: 1228px) calc((100vw - 100px) / 3), 376px"><img src="assets/screenshots/06-logs.png" alt="Écran Journal d’activité : entrées avec badges de gravité, adresse IP, protocole et horodatages" width="1080" height="2400" loading="lazy"></picture></span>
             <span class="shot-meta">
               <span class="shot-num">06</span>
               <span class="shot-name">Journal d’activité</span>
@@ -542,7 +551,7 @@
 
         <aside class="download-card reveal">
           <div class="download-card-head">
-            <img src="assets/logo.svg" width="52" height="52" alt="">
+            <img src="assets/logo.png" width="52" height="52" alt="">
             <div>
               <strong>Nocturne 1.0.8</strong>
               <span>APK de version · Android 14+</span>
@@ -628,7 +637,7 @@
     <div class="container footer-grid">
       <div class="footer-brand">
         <a class="brand" href="#top" aria-label="Nocturne — retour en haut">
-          <img src="assets/logo.svg" width="38" height="38" alt="">
+          <img src="assets/logo.png" width="38" height="38" alt="">
           <span class="brand-name">Nocturne</span>
         </a>
         <p>Votre téléphone, un serveur de fichiers privé. Console Material 3 sombre pour SFTP, FTPS explicite et FTP sur Android 14+.</p>
