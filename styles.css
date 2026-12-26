@@ -1047,6 +1047,11 @@ html.lightbox-open {
   transition: transform .3s var(--ease), box-shadow .3s ease;
 }
 
+.phone picture,
+.shot-frame picture {
+  display: block;
+}
+
 .shot-frame img {
   width: 100%;
   height: auto;
