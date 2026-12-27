@@ -74,16 +74,88 @@ class SafTreeResolver @Inject constructor(
         val segments = normalizeSegments(virtualPath)
         val norm = toNormalizedString(segments)
         val parent = toNormalizedString(segments.dropLast(1))
-        metaCache.remove(cacheKey(rootUriString, norm))
-        dirCache.remove(cacheKey(rootUriString, norm))
+        evictPath(rootUriString, norm, invalidateDescendants)
         dirCache.remove(cacheKey(rootUriString, parent))
+    }
+
+    private fun evictPath(rootUriString: String?, normPath: String, includeDescendants: Boolean) {
+        if (rootUriString.isNullOrBlank()) return
+        metaCache.remove(cacheKey(rootUriString, normPath))
+        dirCache.remove(cacheKey(rootUriString, normPath))
         // Un fichier n'a pas de descendants : le balayage complet des caches n'est
         // nécessaire que pour un dossier renommé ou supprimé.
-        if (invalidateDescendants) {
-            val prefix = if (norm == "/") cacheKey(rootUriString, "/") else cacheKey(rootUriString, norm) + "/"
+        if (includeDescendants) {
+            val prefix = if (normPath == "/") {
+                cacheKey(rootUriString, "/")
+            } else {
+                cacheKey(rootUriString, normPath) + "/"
+            }
             metaCache.keys.removeIf { it.startsWith(prefix) }
             dirCache.keys.removeIf { it.startsWith(prefix) }
         }
+    }
+
+    private fun putMeta(rootUriString: String?, normPath: String, meta: SafDocumentMeta, now: Long) {
+        if (rootUriString.isNullOrBlank()) return
+        metaCache[cacheKey(rootUriString, normPath)] = CachedMeta(meta, now)
+    }
+
+    private fun cachedAsDirectory(rootUriString: String?, normPath: String): Boolean {
+        if (rootUriString.isNullOrBlank()) return false
+        val key = cacheKey(rootUriString, normPath)
+        return metaCache[key]?.meta?.isDirectory == true || dirCache.containsKey(key)
+    }
+
+    private fun upsertDirChild(rootUriString: String?, parentPath: String, child: SafDocumentMeta) {
+        if (rootUriString.isNullOrBlank()) return
+        val key = cacheKey(rootUriString, parentPath)
+        dirCache.computeIfPresent(key) { _, cached ->
+            val children = ArrayList<SafDocumentMeta>(cached.children.size + 1)
+            for (existing in cached.children) {
+                if (existing.documentId == child.documentId || existing.name == child.name) continue
+                children.add(existing)
+            }
+            children.add(child)
+            cached.copy(children = children)
+        }
+    }
+
+    private fun removeDirChild(
+        rootUriString: String?,
+        parentPath: String,
+        documentId: String,
+        name: String
+    ) {
+        if (rootUriString.isNullOrBlank()) return
+        val key = cacheKey(rootUriString, parentPath)
+        dirCache.computeIfPresent(key) { _, cached ->
+            val children = cached.children.filterNot {
+                it.documentId == documentId || it.name == name
+            }
+            if (children.size == cached.children.size) cached else cached.copy(children = children)
+        }
+    }
+
+    private fun applyRenameToCaches(
+        rootUriString: String?,
+        srcMeta: SafDocumentMeta,
+        srcNorm: String,
+        dstNorm: String,
+        srcParentPath: String,
+        dstParentPath: String,
+        newMeta: SafDocumentMeta,
+        destinationWasDirectory: Boolean
+    ) {
+        val now = System.currentTimeMillis()
+        evictPath(rootUriString, srcNorm, includeDescendants = srcMeta.isDirectory)
+        evictPath(
+            rootUriString,
+            dstNorm,
+            includeDescendants = srcMeta.isDirectory || destinationWasDirectory
+        )
+        putMeta(rootUriString, dstNorm, newMeta, now)
+        removeDirChild(rootUriString, srcParentPath, srcMeta.documentId, srcMeta.name)
+        upsertDirChild(rootUriString, dstParentPath, newMeta)
     }
 
     fun getRootMeta(treeUriString: String?): SafDocumentMeta? {
@@ -230,8 +302,10 @@ class SafTreeResolver @Inject constructor(
     }
 
     fun createDirectory(rootUriString: String?, virtualPath: String): SafDocumentMeta? {
-        val (parentMeta, name) = resolveParentMetaAndName(rootUriString, virtualPath) ?: return null
-        val normPath = toNormalizedString(normalizeSegments(virtualPath))
+        val segments = normalizeSegments(virtualPath)
+        val normPath = toNormalizedString(segments)
+        val parentPath = toNormalizedString(segments.dropLast(1))
+        val (parentMeta, name) = resolveParentMetaAndName(rootUriString, normPath) ?: return null
         val existing = resolveMeta(rootUriString, normPath)
         if (existing != null) {
             return if (existing.isDirectory) existing else null
@@ -246,13 +320,17 @@ class SafTreeResolver @Inject constructor(
             )
         }.getOrNull() ?: return null
 
-        invalidatePathAndParent(rootUriString, normPath)
-        val docId = runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull() ?: return resolveMeta(rootUriString, normPath)
-        val meta = querySingleDocument(createdUri, docId, normPath)
-        if (meta != null && !rootUriString.isNullOrBlank()) {
-            metaCache[cacheKey(rootUriString, normPath)] = CachedMeta(meta, System.currentTimeMillis())
+        val docId = runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull()
+        val meta = docId?.let { querySingleDocument(createdUri, it, normPath) }
+            ?.takeIf { it.name == name }
+        if (meta != null) {
+            val now = System.currentTimeMillis()
+            putMeta(rootUriString, normPath, meta, now)
+            upsertDirChild(rootUriString, parentPath, meta)
+            return meta
         }
-        return meta
+        invalidatePathAndParent(rootUriString, normPath)
+        return resolveMeta(rootUriString, normPath)
     }
 
     fun createOrOpenFileForWrite(
@@ -260,8 +338,10 @@ class SafTreeResolver @Inject constructor(
         virtualPath: String,
         mimeType: String = "application/octet-stream"
     ): SafDocumentMeta? {
-        val (parentMeta, name) = resolveParentMetaAndName(rootUriString, virtualPath) ?: return null
-        val normPath = toNormalizedString(normalizeSegments(virtualPath))
+        val segments = normalizeSegments(virtualPath)
+        val normPath = toNormalizedString(segments)
+        val parentPath = toNormalizedString(segments.dropLast(1))
+        val (parentMeta, name) = resolveParentMetaAndName(rootUriString, normPath) ?: return null
         val existing = resolveMeta(rootUriString, normPath)
         if (existing != null) {
             return if (!existing.isDirectory) existing else null
@@ -276,13 +356,17 @@ class SafTreeResolver @Inject constructor(
             )
         }.getOrNull() ?: return null
 
-        invalidatePathAndParent(rootUriString, normPath)
-        val docId = runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull() ?: return resolveMeta(rootUriString, normPath)
-        val meta = querySingleDocument(createdUri, docId, normPath)
-        if (meta != null && !rootUriString.isNullOrBlank()) {
-            metaCache[cacheKey(rootUriString, normPath)] = CachedMeta(meta, System.currentTimeMillis())
+        val docId = runCatching { DocumentsContract.getDocumentId(createdUri) }.getOrNull()
+        val meta = docId?.let { querySingleDocument(createdUri, it, normPath) }
+            ?.takeIf { !it.isDirectory && it.name == name }
+        if (meta != null) {
+            val now = System.currentTimeMillis()
+            putMeta(rootUriString, normPath, meta, now)
+            upsertDirChild(rootUriString, parentPath, meta)
+            return meta
         }
-        return meta
+        invalidatePathAndParent(rootUriString, normPath)
+        return resolveMeta(rootUriString, normPath)
     }
 
     fun delete(rootUriString: String?, virtualPath: String): Boolean {
@@ -294,7 +378,9 @@ class SafTreeResolver @Inject constructor(
             DocumentsContract.deleteDocument(context.contentResolver, meta.uri)
         }.getOrDefault(false)
         if (deleted) {
-            invalidatePathAndParent(rootUriString, normPath, invalidateDescendants = meta.isDirectory)
+            val parentPath = toNormalizedString(segments.dropLast(1))
+            evictPath(rootUriString, normPath, includeDescendants = meta.isDirectory)
+            removeDirChild(rootUriString, parentPath, meta.documentId, meta.name)
         }
         return deleted
     }
@@ -313,6 +399,8 @@ class SafTreeResolver @Inject constructor(
         val srcMeta = resolveMeta(rootUriString, srcNorm) ?: return false
         val srcParentSegments = srcSegments.dropLast(1)
         val dstParentSegments = dstSegments.dropLast(1)
+        val srcParentPath = toNormalizedString(srcParentSegments)
+        val dstParentPath = toNormalizedString(dstParentSegments)
         val newName = dstSegments.last()
 
         // Renommage dans le même dossier (avec sauvegarde temporaire de la cible pour éviter toute perte)
@@ -328,30 +416,82 @@ class SafTreeResolver @Inject constructor(
                 null
             }
 
-            val renamed = runCatching {
-                DocumentsContract.renameDocument(context.contentResolver, srcMeta.uri, newName) != null
-            }.getOrDefault(false)
+            val renamedUri = runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, srcMeta.uri, newName)
+            }.getOrNull()
 
-            if (renamed && backedUpUri != null) {
-                runCatching { DocumentsContract.deleteDocument(context.contentResolver, backedUpUri) }
-            } else if (!renamed && backedUpUri != null && existingDst != null) {
-                runCatching {
-                    DocumentsContract.renameDocument(context.contentResolver, backedUpUri, existingDst.name)
+            if (renamedUri == null) {
+                if (backedUpUri != null && existingDst != null) {
+                    val restoredUri = runCatching {
+                        DocumentsContract.renameDocument(
+                            context.contentResolver,
+                            backedUpUri,
+                            existingDst.name
+                        )
+                    }.getOrNull()
+                    val restoredId = restoredUri?.let {
+                        runCatching { DocumentsContract.getDocumentId(it) }.getOrNull()
+                    }
+                    val restoredMeta = if (restoredUri != null && restoredId != null) {
+                        querySingleDocument(restoredUri, restoredId, dstNorm)
+                            ?.takeIf { it.name == existingDst.name }
+                    } else {
+                        null
+                    }
+                    if (restoredMeta != null) {
+                        val now = System.currentTimeMillis()
+                        evictPath(rootUriString, dstNorm, includeDescendants = existingDst.isDirectory)
+                        putMeta(rootUriString, dstNorm, restoredMeta, now)
+                        upsertDirChild(rootUriString, dstParentPath, restoredMeta)
+                    } else {
+                        // La cible est restée sous son nom de sauvegarde ou n'a pas pu être relue.
+                        invalidatePathAndParent(rootUriString, dstNorm, existingDst.isDirectory)
+                    }
                 }
+                return false
             }
 
-            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
-            invalidatePathAndParent(
-                rootUriString,
-                dstNorm,
-                invalidateDescendants = srcMeta.isDirectory || existingDst?.isDirectory == true
+            var backupRemoved = false
+            if (backedUpUri != null) {
+                backupRemoved = runCatching {
+                    DocumentsContract.deleteDocument(context.contentResolver, backedUpUri)
+                }.getOrDefault(false)
+            }
+
+            val renamedId = runCatching { DocumentsContract.getDocumentId(renamedUri) }.getOrNull()
+            val newMeta = renamedId?.let { querySingleDocument(renamedUri, it, dstNorm) }
+                ?.takeIf { it.name == newName }
+            if (newMeta == null) {
+                invalidatePathAndParent(rootUriString, srcNorm, srcMeta.isDirectory)
+                invalidatePathAndParent(
+                    rootUriString,
+                    dstNorm,
+                    srcMeta.isDirectory || existingDst?.isDirectory == true
+                )
+                return true
+            }
+            val dstWasDir = cachedAsDirectory(rootUriString, dstNorm) ||
+                existingDst?.isDirectory == true
+            applyRenameToCaches(
+                rootUriString = rootUriString,
+                srcMeta = srcMeta,
+                srcNorm = srcNorm,
+                dstNorm = dstNorm,
+                srcParentPath = srcParentPath,
+                dstParentPath = dstParentPath,
+                newMeta = newMeta,
+                destinationWasDirectory = dstWasDir
             )
-            return renamed
+            if (!backupRemoved && backedUpUri != null && !rootUriString.isNullOrBlank()) {
+                // La sauvegarde n'a pas pu être supprimée : forcer un listing frais du dossier.
+                dirCache.remove(cacheKey(rootUriString, srcParentPath))
+            }
+            return true
         }
 
         // Déplacement entre dossiers différents
-        val srcParentMeta = resolveMeta(rootUriString, toNormalizedString(srcParentSegments)) ?: return false
-        val dstParentMeta = resolveMeta(rootUriString, toNormalizedString(dstParentSegments)) ?: return false
+        val srcParentMeta = resolveMeta(rootUriString, srcParentPath) ?: return false
+        val dstParentMeta = resolveMeta(rootUriString, dstParentPath) ?: return false
 
         val movedUri = runCatching {
             DocumentsContract.moveDocument(
@@ -363,11 +503,49 @@ class SafTreeResolver @Inject constructor(
         }.getOrNull()
 
         if (movedUri != null) {
-            if (srcSegments.last() != newName) {
-                runCatching { DocumentsContract.renameDocument(context.contentResolver, movedUri, newName) }
+            val finalUri = if (srcMeta.name != newName) {
+                runCatching {
+                    DocumentsContract.renameDocument(context.contentResolver, movedUri, newName)
+                }.getOrNull()
+            } else {
+                movedUri
             }
-            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
-            invalidatePathAndParent(rootUriString, dstNorm, invalidateDescendants = srcMeta.isDirectory)
+            val finalId = finalUri?.let {
+                runCatching { DocumentsContract.getDocumentId(it) }.getOrNull()
+            }
+            val queriedMeta = if (finalUri != null && finalId != null) {
+                querySingleDocument(finalUri, finalId, dstNorm)
+            } else {
+                null
+            }
+            val newMeta = queriedMeta?.takeIf { it.name == newName }
+            if (newMeta != null) {
+                val dstWasDir = cachedAsDirectory(rootUriString, dstNorm)
+                applyRenameToCaches(
+                    rootUriString = rootUriString,
+                    srcMeta = srcMeta,
+                    srcNorm = srcNorm,
+                    dstNorm = dstNorm,
+                    srcParentPath = srcParentPath,
+                    dstParentPath = dstParentPath,
+                    newMeta = newMeta,
+                    destinationWasDirectory = dstWasDir
+                )
+            } else {
+                // Le déplacement a réussi mais le nom final n'est pas certifié :
+                // invalider les deux côtés plutôt que de corrompre le cache.
+                invalidatePathAndParent(rootUriString, srcNorm, srcMeta.isDirectory)
+                invalidatePathAndParent(rootUriString, dstNorm, srcMeta.isDirectory)
+                val actualName = queriedMeta?.name ?: if (finalUri == null) srcMeta.name else null
+                if (actualName != null && actualName != newName) {
+                    val actualPath = if (dstParentPath == "/") {
+                        "/$actualName"
+                    } else {
+                        "$dstParentPath/$actualName"
+                    }
+                    invalidatePathAndParent(rootUriString, actualPath, srcMeta.isDirectory)
+                }
+            }
             return true
         }
 
@@ -379,22 +557,38 @@ class SafTreeResolver @Inject constructor(
             srcMeta.mimeType ?: "application/octet-stream"
         ) ?: return false
         val copied = runCatching {
-            context.contentResolver.openInputStream(srcMeta.uri)?.use { input ->
-                context.contentResolver.openOutputStream(created.uri, "wt")?.use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
+            val input = context.contentResolver.openInputStream(srcMeta.uri)
+                ?: throw IOException("Flux source illisible : ${srcMeta.name}")
+            input.use { source ->
+                val output = context.contentResolver.openOutputStream(created.uri, "wt")
+                    ?: throw IOException("Flux cible indisponible : $dstNorm")
+                output.use { target ->
+                    source.copyTo(target, bufferSize = 64 * 1024)
                 }
             }
         }.isSuccess
-        return if (copied) {
-            val ok = runCatching { DocumentsContract.deleteDocument(context.contentResolver, srcMeta.uri) }.getOrDefault(false)
-            invalidatePathAndParent(rootUriString, srcNorm, invalidateDescendants = srcMeta.isDirectory)
-            invalidatePathAndParent(rootUriString, dstNorm)
-            ok
-        } else {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, created.uri) }
-            invalidatePathAndParent(rootUriString, dstNorm)
-            false
+        if (!copied) {
+            val cleaned = runCatching {
+                DocumentsContract.deleteDocument(context.contentResolver, created.uri)
+            }.getOrDefault(false)
+            if (cleaned) {
+                evictPath(rootUriString, dstNorm, includeDescendants = false)
+                removeDirChild(rootUriString, dstParentPath, created.documentId, created.name)
+            } else {
+                invalidatePathAndParent(rootUriString, dstNorm, invalidateDescendants = false)
+            }
+            return false
         }
+
+        refreshMetaAfterWrite(rootUriString, dstNorm, created)
+        val ok = runCatching {
+            DocumentsContract.deleteDocument(context.contentResolver, srcMeta.uri)
+        }.getOrDefault(false)
+        if (ok) {
+            evictPath(rootUriString, srcNorm, includeDescendants = false)
+            removeDirChild(rootUriString, srcParentPath, srcMeta.documentId, srcMeta.name)
+        }
+        return ok
     }
 
     fun openReadStream(meta: SafDocumentMeta) = context.contentResolver.openInputStream(meta.uri)
@@ -403,6 +597,57 @@ class SafTreeResolver @Inject constructor(
     fun openWriteStream(meta: SafDocumentMeta, append: Boolean = false) =
         context.contentResolver.openOutputStream(meta.uri, if (append) "wa" else "wt")
             ?: throw FileNotFoundException("Impossible d'ouvrir en écriture : ${meta.name}")
+
+    /**
+     * Relit les métadonnées d'un fichier qui vient d'être écrit (une seule requête
+     * ciblée) puis met à jour le cache du fichier et le listing du dossier parent
+     * sans invalider ce dernier. En cas d'échec, les entrées concernées sont invalidées.
+     */
+    fun refreshMetaAfterWrite(
+        rootUriString: String?,
+        virtualPath: String,
+        knownMeta: SafDocumentMeta? = null
+    ): SafDocumentMeta? {
+        if (rootUriString.isNullOrBlank()) return null
+        val segments = normalizeSegments(virtualPath)
+        if (segments.isEmpty()) return null
+        val normPath = toNormalizedString(segments)
+        val expectedName = segments.last()
+        val base = knownMeta ?: resolveMeta(rootUriString, normPath)
+        if (base == null || base.isDirectory || base.name != expectedName) {
+            invalidatePathAndParent(rootUriString, normPath)
+            return null
+        }
+        val refreshed = querySingleDocument(base.uri, base.documentId, normPath)
+            ?.takeIf { !it.isDirectory && it.name == expectedName }
+        if (refreshed == null) {
+            invalidatePathAndParent(rootUriString, normPath)
+            return null
+        }
+        val now = System.currentTimeMillis()
+        putMeta(rootUriString, normPath, refreshed, now)
+        upsertDirChild(rootUriString, toNormalizedString(segments.dropLast(1)), refreshed)
+        return refreshed
+    }
+
+    private fun patchMetaAfterWrite(
+        rootUriString: String?,
+        meta: SafDocumentMeta,
+        finalSizeBytes: Long
+    ) {
+        if (rootUriString.isNullOrBlank()) return
+        val segments = normalizeSegments(meta.virtualPath)
+        if (segments.isEmpty()) return
+        val normPath = toNormalizedString(segments)
+        val now = System.currentTimeMillis()
+        val updated = meta.copy(
+            virtualPath = normPath,
+            sizeBytes = finalSizeBytes.coerceAtLeast(0L),
+            lastModifiedMillis = now
+        )
+        putMeta(rootUriString, normPath, updated, now)
+        upsertDirChild(rootUriString, toNormalizedString(segments.dropLast(1)), updated)
+    }
 
     fun openSeekableChannel(
         rootUriString: String?,
@@ -441,9 +686,13 @@ class SafTreeResolver @Inject constructor(
             writable = writable,
             append = append,
             onBytesDelta = onBytesDelta,
-            onClosed = { totalRead, totalWritten ->
+            onClosed = { totalRead, totalWritten, finalSize ->
                 if (writable) {
-                    invalidatePathAndParent(rootUriString, meta.virtualPath)
+                    if (finalSize != null) {
+                        patchMetaAfterWrite(rootUriString, meta, finalSize)
+                    } else {
+                        refreshMetaAfterWrite(rootUriString, meta.virtualPath, meta)
+                    }
                 }
                 onClosed(totalRead, totalWritten)
             }
@@ -559,7 +808,7 @@ private class SafSeekableByteChannel(
     private val writable: Boolean,
     private val append: Boolean,
     private val onBytesDelta: (bytes: Long, isUpload: Boolean) -> Unit,
-    private val onClosed: (totalRead: Long, totalWritten: Long) -> Unit
+    private val onClosed: (totalRead: Long, totalWritten: Long, finalSize: Long?) -> Unit
 ) : SeekableByteChannel {
 
     private val inputStream = if (readable) FileInputStream(pfd.fileDescriptor) else null
@@ -620,17 +869,13 @@ private class SafSeekableByteChannel(
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
+            val finalSize = if (writable) runCatching { primaryChannel.size() }.getOrNull() else null
             try {
-                if (writable) {
-                    runCatching { writeChannel?.force(true) }
-                }
                 runCatching { writeChannel?.close() }
                 runCatching { readChannel?.close() }
-                runCatching { inputStream?.close() }
-                runCatching { outputStream?.close() }
             } finally {
                 runCatching { pfd.close() }
-                onClosed(totalRead.get(), totalWritten.get())
+                onClosed(totalRead.get(), totalWritten.get(), finalSize)
             }
         }
     }

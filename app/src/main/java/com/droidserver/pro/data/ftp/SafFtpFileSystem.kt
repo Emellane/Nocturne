@@ -280,7 +280,13 @@ class SafFtpFile(
                         ioFailed = true
                         throw e
                     } finally {
-                        resolver.invalidatePathAndParent(rootUri, virtualPath)
+                        val refreshed = resolver.refreshMetaAfterWrite(rootUri, virtualPath, target)
+                        if (refreshed != null) {
+                            cachedMeta = refreshed
+                            metaResolved = true
+                        } else {
+                            invalidateMeta()
+                        }
                         onTransferCompleted(
                             TransferRecord(
                                 id = EventIdGenerator.next(),

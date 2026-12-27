@@ -1,6 +1,6 @@
-# Nocturne — Performance Audit & Optimizations (1.0.8)
+# Nocturne — Performance Audit & Optimizations (1.0.9)
 
-_Scope: Nocturne Android application (Kotlin, Jetpack Compose, Hilt, SFTP/FTPS/FTP servers)._
+_Scope: Nocturne Android application (Kotlin, Jetpack Compose, Hilt, SFTP/FTPS/FTP servers) and its GitHub Pages showcase site._
 _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 release build attempt (no Android device/emulator available for on-device Macrobenchmark or Perfetto traces)._
 
 ## Findings (pre-1.0.8 baseline)
@@ -15,7 +15,7 @@ _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 r
 | Main-thread I/O | `ServerConfigRepositoryImpl.updateConfig` encrypted and persisted preferences on the caller's thread (often Main), and `StorageRepositoryImpl.persistTreePermission` used `runBlocking`. |
 | Release build | `assembleRelease` failed in R8 (missing ErrorProne annotation classes), and the debug APK weighed ~71.7 MB (69.9 MB dex, 20 dex files, ~189k methods) with unused BouncyCastle Picnic resources. |
 
-## Implemented Optimizations
+## Implemented Optimizations (1.0.8)
 
 1. **UI state split & isolated telemetry**
    - `MainUiState.runtime` now exposes `RuntimeUi` (lifecycle status, IP, active protocols, last error) derived with `map` + `distinctUntilChanged`, so per-second telemetry updates no longer invalidate the whole UI state.
@@ -42,7 +42,7 @@ _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 r
    - `ServerConfigRepositoryImpl.updateConfig` performs encrypted persistence on `Dispatchers.IO`.
    - `StorageRepositoryImpl.persistTreePermission` is now `suspend`; the `runBlocking` call was removed.
 
-## Verification
+## Verification (1.0.8)
 
 - Debug build + JVM unit tests: `:app:assembleDebug :app:testDebugUnitTest` → BUILD SUCCESSFUL, 19 tests, 0 failure.
 - Debug APK: 70,563,227 bytes (67.29 MB) vs 71,745,844 bytes (68.42 MB) in 1.0.7 (−1.18 MB from Picnic resource exclusion). No device was attached for instrumented tests, Macrobenchmark or Perfetto.
@@ -51,3 +51,30 @@ _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 r
   - Baseline profile embedded: `assets/dexopt/baseline.prof` + `baseline.profm`.
   - Release APK is unsigned (delivery uses the debug-signed APK).
 - Remaining recommendation: run Macrobenchmark startup/scroll benchmarks and Perfetto traces on a physical device when available, and replace the manual baseline profile with a generated one from a device run.
+
+## Follow-up Optimizations (1.0.9)
+
+### Showcase site: responsive WebP screenshots and a single raster logo
+
+- Each of the six 1080×2400 PNG screenshots now has WebP q80 (method 6) variants at 360, 540 and 720 px wide (800/1200/1600 px high); the PNG files remain as `<picture>` fallback. Gallery cards pick a variant through their `srcset`/`sizes`, the lightbox opens the 720 px WebP (`data-shot`), and the hero `<img>` fallback carries `fetchpriority="high"`.
+- The logo and favicon are a single 112×112 PNG (`site/assets/logo.png`, 10,257 bytes), generated from the 136-cube icon geometry with Pillow supersampling; `logo.svg` and `favicon.svg` were removed.
+- `scripts/validate_site.py` parses every `srcset` candidate and checks that each is a local WebP whose encoded width matches its `w` descriptor (27 candidates on the bilingual site).
+- Measured with headless Chrome (CDP, desktop 1440×1000 @1, clear cache) against the live GitHub Pages site on 2026-12-27:
+  - Initial load: 7 requests, 132,216 bytes transferred, versus 770,600 bytes before (−82.8 %). The hero picks `01-server-360.webp` (21,896 bytes encoded); `logo.png` is 10,257 bytes encoded instead of the former 62,502-byte SVG-backed icon.
+  - Full scroll through the gallery: 13 requests, 351,824 bytes transferred, versus 1,425,677 bytes before (−75.3 %). Gallery cards load their 540 px WebP variants as they enter the viewport.
+- Functional checks: `scripts/build_site.py --check` and `scripts/validate_site.py` pass (per page: 113 references, 27 srcset candidates, 47 ids, 4 external links, 3 hreflang alternates); CDP interaction checks pass on local and live EN/FR pages across 8 viewport/DPR combinations (no horizontal overflow, no console errors, no failed requests, lightbox opens `01-server-720.webp`, language toggle and copy buttons work).
+
+### SAF incremental cache and upload close path
+
+- `SafTreeResolver` now maintains cached metadata and parent directory listings incrementally:
+  - `createDirectory` / `createOrOpenFileForWrite`: one targeted query on the created document; inserts metadata and appends/replaces the parent listing entry in place. On query failure, invalidates path and parent and falls back to `resolveMeta`.
+  - `delete`: evicts the path (and cached descendants for directories) and removes the child from the parent listing without any provider query or parent invalidation.
+  - `renameOrMove`: uses the URI/docId returned by `renameDocument`/`moveDocument` and the follow-up rename, queries the renamed document once, patches source and destination metadata and both parent listings in place (with descendant eviction when a directory or cached destination directory is replaced), and removes only the changed child. Same-folder target replacement keeps the backup/restore safety path and refreshes restored target metadata with the fresh URI/docId; failed resolution falls back to targeted invalidation.
+  - Portable-copy fallback (cross-provider move) rejects null source/target streams before deleting the source, then patches the destination cache incrementally; a failed copy deletes the partial destination and removes its cache entry.
+- Write completions use `refreshMetaAfterWrite` (one targeted document query, then in-place metadata + parent listing patch; invalidation on failure) for FTP/FTPS upload close, SFTP copy, SAF-to-SAF copy and library imports. This removes the full parent-directory relisting that previously followed every uploaded file (O(N²) provider listings for N files in one folder).
+- `SafSeekableByteChannel.close()` captures the final channel size before closing and patches size and modification time into the metadata and parent listing without any provider query. It no longer calls `FileChannel.force(true)` (an `fsync` per closed upload), and no longer redundantly closes the `FileInputStream`/`FileOutputStream(FileDescriptor)` wrappers (non-owning on Android; verified against the Android 37 SDK sources). The underlying write/read channels and `ParcelFileDescriptor` are still closed.
+- Verification (JVM, no device):
+  - `:app:testDebugUnitTest`: 32 tests in 6 suites, 0 failures — includes 13 new tests in `SafCacheIncrementalTest` backed by an in-memory fake `DocumentsProvider` (MockK) that assert exact provider query logs for create file/dir, refresh after write and failure fallback, delete file/dir with descendant eviction, same-folder rename, directory rename, backup/restore on failed rename, cross-folder move with rename, rename resolution failure fallback, and seekable-channel close patching final size with zero provider queries.
+  - `:app:lintDebug`: 0 errors, 69 warnings (unchanged pre-existing dependency/target warnings).
+  - `:app:assembleDebug` and `:app:assembleRelease`: BUILD SUCCESSFUL. Debug APK 70,579,623 bytes (`versionCode 10`, `versionName 1.0.9`); unsigned R8 release APK 10,474,264 bytes.
+- Not verified on a device: no ADB device or emulator was attached, so provider query counts on real DocumentsProviders, wall-clock upload throughput without the per-close `fsync`, instrumented `androidTest`/Macrobenchmark suites and Perfetto traces were not measured; the gains above are established by code paths and fake-provider query logs, not on-device profiling. No signed `1.0.9` release APK was produced because the release keystore is not available locally; the published release and APK remain `1.0.8`.

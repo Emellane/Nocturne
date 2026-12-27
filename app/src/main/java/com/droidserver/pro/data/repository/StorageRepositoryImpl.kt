@@ -148,7 +148,7 @@ class StorageRepositoryImpl @Inject constructor(
                     } ?: error("Flux source illisible")
                 }.isSuccess
                 if (copied) {
-                    safResolver.invalidatePathAndParent(rootUri, targetPath)
+                    safResolver.refreshMetaAfterWrite(rootUri, targetPath, targetMeta)
                     imported++
                 } else {
                     safResolver.delete(rootUri, targetPath)

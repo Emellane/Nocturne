@@ -13,7 +13,7 @@ Nocturne turns an Android phone into a local file server. Built with **Kotlin** 
 - **Theme:** dark *soft slate* (readable anthracite) with **pastel** accents — mint, periwinkle blue, peach and dusty rose (Material 3)
 - **Icon:** mosaic of 136 small 3D cubes in pastel mint and pastel blue on an anthracite background
 - **Minimum Android:** Android 14+ (`minSdk = 34`, `targetSdk = 35`)
-- **Current version:** **1.0.8** (`versionCode = 9`)
+- **Current version:** **1.0.9** (`versionCode = 10`)
 
 ## Features
 
@@ -49,7 +49,7 @@ python docs/mockups/generate_mockups.py
 A static, dependency-free bilingual showcase site lives in [`site/`](site/index.html): English in [`site/index.html`](site/index.html), French in [`site/fr.html`](site/fr.html), with a language switcher in the header and mobile menu. Open either file directly in a browser — there is no bundler and no server required (on Windows: `start site\index.html` or `start site\fr.html`).
 
 - **Contents:** hero with a phone fan, highlights, feature cards, screenshot gallery with lightbox, security model, tech stack, download links and FAQ.
-- **Files:** `site/index.html` (English markup, the source of truth), `site/fr.html` (French markup, generated), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (logo, favicon, screenshot copies), `scripts/build_site.py`, `scripts/validate_site.py`, `scripts/publish_pages.py`.
+- **Files:** `site/index.html` (English markup, the source of truth), `site/fr.html` (French markup, generated), `site/styles.css` (theme + responsive layout), `site/app.js` (navigation, copy-to-clipboard, scroll reveal, lightbox), `site/assets/` (single raster `logo.png` used as logo and favicon, screenshot WebP variants at 360/540/720 px with the original PNG fallback), `scripts/build_site.py`, `scripts/validate_site.py`, `scripts/publish_pages.py`.
 - **Editing copy:** edit `site/index.html` (English), then regenerate the French page and run the static checks:
 
 ```bash
@@ -127,7 +127,7 @@ Every application change bumps the version **before** building:
 - each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder;
 - user-visible changes are recorded under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and moved to the new version when it is released.
 
-Current version: **1.0.8** (`versionCode = 9`).
+Current version: **1.0.9** (`versionCode = 10`). The latest published GitHub release and downloadable APK remain **1.0.8**, the most recent signed release.
 
 ## Signed Release Build
 
@@ -189,7 +189,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests and pull request guidelines
 - [SECURITY.md](SECURITY.md) — private vulnerability reporting and scope
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
-- [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (1.0.8)
+- [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (through 1.0.9)
 - [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
 - [site/index.html](site/index.html) — static showcase website (English)
 - [site/fr.html](site/fr.html) — static showcase website (French)

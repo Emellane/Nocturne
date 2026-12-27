@@ -1,8 +1,10 @@
 # Changelog
 
-All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release; earlier entries are reconstructed from the repository history.
+All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` is in the repository (the release signing key is not available locally, so no signed `1.0.9` APK has been produced); earlier entries are reconstructed from the repository history.
 
 ## [Unreleased]
+
+## [1.0.9] - 2026-12-27
 
 ### Added
 
@@ -10,13 +12,17 @@ All notable changes to Nocturne are documented in this file. The project uses `M
 - Documentation: `CONTRIBUTING.md`, `SECURITY.md`, and website/release notes in `README.md`.
 - GNU GPL v3.0 or later license (`LICENSE`), `SPDX` headers on source files, and GitHub private vulnerability reporting.
 - Android CI workflow (`.github/workflows/android.yml`) that runs `testDebugUnitTest`, `lintDebug`, builds `assembleDebug` and uploads the debug APK as an artifact; automatic `push`/`pull_request` triggers are commented out while GitHub Actions billing is blocked.
+- JVM test suite `SafCacheIncrementalTest` (13 tests) exercising the SAF cache with an in-memory fake `DocumentsProvider`.
 
 ### Changed
 
 - Hardened the GitHub Pages workflow (pinned action commits, per-job least-privilege permissions, French page parity check, site validation, no silent errors) and `scripts/publish_pages.py` (dirty worktree refusal, safe push with lease).
 - Hardened showcase site metadata (absolute canonical, hreflang, Open Graph and Twitter URLs) and lightbox click/DOM handling.
-
-No functional application changes since `1.0.8`.
+- Showcase website now serves six screenshots as responsive WebP variants (360/540/720 px wide, PNG kept as fallback) and uses a single 112×112 raster `logo.png` for the logo and favicon; `site/validate_site.py` checks every `srcset` candidate (local WebP, encoded width matches its descriptor). Measured live in headless Chrome: initial desktop transfer 132,216 B (7 requests) and full-scroll transfer 351,824 B (13 requests), versus 770,600 B and 1,425,677 B before.
+- SAF cache is now maintained incrementally: create, delete, rename/move and cross-folder move patch the affected document metadata and parent directory listings in place after a single targeted provider query (or none for delete), instead of invalidating parent listings and forcing O(N²) provider relisting during batch uploads. Failed queries and unresolved renames fall back to targeted invalidation.
+- Write completions refresh metadata with one targeted document query (`refreshMetaAfterWrite`) instead of invalidating the parent directory (FTP/FTPS uploads, SFTP copy, SAF copy and library imports); seekable-channel close patches final size and modification time locally from the channel.
+- Removed the per-upload `fsync` (`FileChannel.force(true)`) on seekable-channel close, and stopped redundantly closing the non-owning `FileInputStream`/`FileOutputStream(FileDescriptor)` wrappers.
+- SAF portable-copy fallback now rejects null source/target streams before deleting the source, and cleans or refreshes the destination cache entry according to the outcome.
 
 ## [1.0.8] - 2026-12-23
 

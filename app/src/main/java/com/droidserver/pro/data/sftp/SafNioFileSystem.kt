@@ -228,12 +228,21 @@ class SafNioFileSystemProvider(
         }
         val dstMeta = resolver.createOrOpenFileForWrite(rootUri, dst.virtualPath)
             ?: throw IOException("Impossible de créer la cible SAF : $dst")
-        resolver.openReadStream(srcMeta).use { input ->
-            resolver.openWriteStream(dstMeta).use { output ->
-                input.copyTo(output, bufferSize = 64 * 1024)
+        var copied = false
+        try {
+            resolver.openReadStream(srcMeta).use { input ->
+                resolver.openWriteStream(dstMeta).use { output ->
+                    input.copyTo(output, bufferSize = 64 * 1024)
+                }
+            }
+            copied = true
+        } finally {
+            if (copied) {
+                resolver.refreshMetaAfterWrite(rootUri, dst.virtualPath, dstMeta)
+            } else {
+                resolver.invalidatePathAndParent(rootUri, dst.virtualPath)
             }
         }
-        resolver.invalidatePathAndParent(rootUri, dst.virtualPath)
     }
 
     override fun move(source: Path, target: Path, vararg options: CopyOption) {
