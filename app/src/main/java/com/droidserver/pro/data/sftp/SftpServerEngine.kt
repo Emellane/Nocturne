@@ -32,6 +32,7 @@ import org.apache.sshd.sftp.server.SftpSubsystemFactory
 import java.nio.file.CopyOption
 import java.nio.file.FileSystem
 import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,6 +57,7 @@ class SftpServerEngine @Inject constructor(
     }
 
     private val activeSessionCount = AtomicInteger(0)
+    private val countedSessions: MutableSet<Session> = ConcurrentHashMap.newKeySet()
 
     val activeSessions: Int
         get() = activeSessionCount.get()
@@ -207,9 +209,12 @@ class SftpServerEngine @Inject constructor(
                         session.close(true)
                         return
                     }
+                    countedSessions.add(session)
                     val count = activeSessionCount.incrementAndGet()
                     if (count > max) {
-                        activeSessionCount.decrementAndGet()
+                        if (countedSessions.remove(session)) {
+                            activeSessionCount.updateAndGet { prev -> (prev - 1).coerceAtLeast(0) }
+                        }
                         logSecurity("Limite de connexions SFTP atteinte ($max max), rejet de $ip", ip)
                         session.close(true)
                         return
@@ -218,7 +223,13 @@ class SftpServerEngine @Inject constructor(
                 }
 
                 override fun sessionClosed(session: Session) {
-                    val current = activeSessionCount.updateAndGet { prev -> (prev - 1).coerceAtLeast(0) }
+                    // Seules les sessions ayant incrémenté le compteur le décrémentent : une
+                    // session rejetée (IP bannie, limite atteinte) ne fausse pas le total.
+                    val current = if (countedSessions.remove(session)) {
+                        activeSessionCount.updateAndGet { prev -> (prev - 1).coerceAtLeast(0) }
+                    } else {
+                        activeSessionCount.get()
+                    }
                     val ip = BruteForceGuard.normalizeIp(session.ioSession.remoteAddress?.toString().orEmpty())
                     logInfo("Session SFTP fermée ($ip, $current actives)", ip)
                 }
@@ -242,6 +253,7 @@ class SftpServerEngine @Inject constructor(
     fun stop() {
         val current = sshServer
         sshServer = null
+        countedSessions.clear()
         activeSessionCount.set(0)
         if (current != null) {
             runCatching { current.stop(true) }

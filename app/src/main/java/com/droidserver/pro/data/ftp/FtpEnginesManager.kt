@@ -40,6 +40,11 @@ import org.apache.ftpserver.usermanager.impl.ConcurrentLoginPermission
 import org.apache.ftpserver.usermanager.impl.TransferRatePermission
 import org.apache.ftpserver.usermanager.impl.WritePermission
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -63,6 +68,8 @@ class FtpEnginesManager @Inject constructor(
 
     private val activeFtpsSessions = AtomicInteger(0)
     private val activeFtpSessions = AtomicInteger(0)
+    private val countedFtpsSessions: MutableSet<FtpSession> = ConcurrentHashMap.newKeySet()
+    private val countedFtpSessions: MutableSet<FtpSession> = ConcurrentHashMap.newKeySet()
 
     val activeSessions: Int
         get() = activeFtpsSessions.get() + activeFtpSessions.get()
@@ -77,7 +84,8 @@ class FtpEnginesManager @Inject constructor(
             useTls = true,
             implicitSsl = cfg.ftpsMode == FtpsMode.IMPLICIT,
             localIp = localIp,
-            sessionCounter = activeFtpsSessions
+            sessionCounter = activeFtpsSessions,
+            countedSessions = countedFtpsSessions
         )
         server.start()
         ftpsServer = server
@@ -94,7 +102,8 @@ class FtpEnginesManager @Inject constructor(
             useTls = false,
             implicitSsl = false,
             localIp = localIp,
-            sessionCounter = activeFtpSessions
+            sessionCounter = activeFtpSessions,
+            countedSessions = countedFtpSessions
         )
         server.start()
         ftpServer = server
@@ -109,6 +118,7 @@ class FtpEnginesManager @Inject constructor(
     fun stopFtps() {
         val current = ftpsServer
         ftpsServer = null
+        countedFtpsSessions.clear()
         activeFtpsSessions.set(0)
         if (current != null) {
             runCatching { current.stop() }
@@ -120,6 +130,7 @@ class FtpEnginesManager @Inject constructor(
     fun stopFtp() {
         val current = ftpServer
         ftpServer = null
+        countedFtpSessions.clear()
         activeFtpSessions.set(0)
         if (current != null) {
             runCatching { current.stop() }
@@ -139,7 +150,8 @@ class FtpEnginesManager @Inject constructor(
         useTls: Boolean,
         implicitSsl: Boolean,
         localIp: String,
-        sessionCounter: AtomicInteger
+        sessionCounter: AtomicInteger,
+        countedSessions: MutableSet<FtpSession>
     ): FtpServer {
         val cfg = configRepository.configFlow.value
         val factory = FtpServerFactory()
@@ -210,13 +222,20 @@ class FtpEnginesManager @Inject constructor(
                         log(protocol, LogLevel.SECURITY, "Connexion $protocol refusée (IP bannie $ip)", ip)
                         return FtpletResult.DISCONNECT
                     }
+                    countedSessions.add(session)
                     val count = sessionCounter.incrementAndGet()
                     log(protocol, LogLevel.INFO, "Connexion $protocol ouverte depuis $ip ($count actives)", ip)
                     return FtpletResult.DEFAULT
                 }
 
                 override fun onDisconnect(session: FtpSession): FtpletResult {
-                    val count = sessionCounter.updateAndGet { prev -> (prev - 1).coerceAtLeast(0) }
+                    // Ne décrémente que les sessions réellement comptées (onConnect non refusé)
+                    // pour éviter une dérive du compteur lors des fermetures de sessions bannies.
+                    val count = if (countedSessions.remove(session)) {
+                        sessionCounter.updateAndGet { prev -> (prev - 1).coerceAtLeast(0) }
+                    } else {
+                        sessionCounter.get()
+                    }
                     val ip = BruteForceGuard.normalizeIp(session.clientAddress?.toString().orEmpty())
                     log(protocol, LogLevel.INFO, "Session $protocol fermée ($ip, $count actives)", ip)
                     return FtpletResult.DEFAULT
@@ -248,19 +267,65 @@ class FtpEnginesManager @Inject constructor(
 
     private fun resolveTlsKeyStore(customUri: String?, localIp: String): Pair<File, CharArray> {
         if (!customUri.isNullOrBlank()) {
-            val imported = runCatching {
-                val dest = File(context.filesDir, "custom_ftps.p12")
-                context.contentResolver.openInputStream(Uri.parse(customUri))?.use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
+            val dest = File(context.filesDir, "custom_ftps.p12")
+            val temp = File(context.filesDir, ".custom_ftps.p12.tmp")
+            try {
+                val input = context.contentResolver.openInputStream(Uri.parse(customUri))
+                    ?: throw IOException("Flux PKCS#12 illisible")
+                input.use { source ->
+                    FileOutputStream(temp).use { output ->
+                        source.copyTo(output, bufferSize = 64 * 1024)
+                        output.fd.sync()
+                    }
                 }
-                if (dest.exists() && dest.length() > 0L) dest else null
-            }.getOrNull()
-            if (imported != null) {
-                return imported to CharArray(0)
+                if (temp.length() <= 0L) throw IOException("Fichier PKCS#12 vide")
+                if (!temp.renameTo(dest)) {
+                    if (dest.exists() && !dest.delete()) {
+                        throw IOException("Impossible de remplacer le keystore PKCS#12 personnalisé")
+                    }
+                    if (!temp.renameTo(dest)) {
+                        throw IOException("Impossible d'enregistrer le keystore PKCS#12 personnalisé")
+                    }
+                }
+            } catch (t: Throwable) {
+                temp.delete()
+                throw IllegalStateException(
+                    "Certificat PKCS#12 personnalisé illisible ou inaccessible : ${t.message ?: t.javaClass.simpleName}",
+                    t
+                )
             }
+            if (!isUsableCustomKeyStore(dest)) {
+                throw IllegalStateException(
+                    "Certificat PKCS#12 personnalisé invalide : mot de passe vide requis et clé privée avec certificat attendus."
+                )
+            }
+            return dest to CharArray(0)
         }
         return cryptoManager.getOrCreateTlsKeyStore(localIp)
     }
+
+    private fun isUsableCustomKeyStore(file: File): Boolean = runCatching {
+        val emptyPass = CharArray(0)
+        val ks = KeyStore.getInstance("PKCS12")
+        FileInputStream(file).use { ks.load(it, emptyPass) }
+        val aliases = ks.aliases()
+        var found = false
+        while (aliases.hasMoreElements()) {
+            val alias = aliases.nextElement()
+            val key = runCatching { ks.getKey(alias, emptyPass) }.getOrNull()
+            val cert = ks.getCertificate(alias)
+            if (key != null && cert != null) {
+                val certOk = (cert as? java.security.cert.X509Certificate)?.let {
+                    it.notAfter.time > System.currentTimeMillis()
+                } ?: true
+                if (certOk) {
+                    found = true
+                    break
+                }
+            }
+        }
+        found
+    }.getOrDefault(false)
 
     private fun log(protocol: ProtocolType, level: LogLevel, message: String, ip: String? = null) {
         telemetryRepository.appendLog(

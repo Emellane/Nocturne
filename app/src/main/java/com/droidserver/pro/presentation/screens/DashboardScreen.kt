@@ -137,7 +137,8 @@ fun DashboardScreen(
     onNavigateToSecurity: () -> Unit
 ) {
     val isRunning = state.runtime.status == ServerLifecycleStatus.RUNNING ||
-        state.runtime.status == ServerLifecycleStatus.STARTING
+        state.runtime.status == ServerLifecycleStatus.STARTING ||
+        state.runtime.status == ServerLifecycleStatus.STOPPING
     val clipboard = LocalClipboardManager.current
 
     var sftpPortText by remember(state.config.sftpPort) { mutableStateOf(state.config.sftpPort.toString()) }

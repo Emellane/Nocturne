@@ -29,6 +29,7 @@ import com.droidserver.pro.domain.model.ProtocolRuntimeInfo
 import com.droidserver.pro.domain.model.ProtocolType
 import com.droidserver.pro.domain.model.ServerLifecycleStatus
 import com.droidserver.pro.domain.model.ServerLogEntry
+import com.droidserver.pro.domain.model.ServerRuntimeState
 import com.droidserver.pro.domain.repository.ServerConfigRepository
 import com.droidserver.pro.presentation.MainActivity
 import com.droidserver.pro.domain.model.EventIdGenerator
@@ -65,6 +66,11 @@ class FileServerForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var telemetryJob: Job? = null
+    private val lifecycleLock = Any()
+    private var startJob: Job? = null
+    private var stopJob: Job? = null
+    @Volatile
+    private var generation = 0L
     private val performanceLocks by lazy {
         ServerPerformanceLocks(getSystemService(Context.POWER_SERVICE) as? PowerManager)
     }
@@ -83,8 +89,29 @@ class FileServerForegroundService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, null -> {
+                val status = telemetryRepository.runtimeState.value.status
+                when (status) {
+                    ServerLifecycleStatus.STARTING, ServerLifecycleStatus.RUNNING -> {
+                        // Démarrage déjà en cours ou serveurs actifs : ne pas relancer une
+                        // seconde séquence qui écraserait l'état ou redémarrerait les moteurs.
+                        startForegroundWithNotification("Nocturne actif")
+                        return START_STICKY
+                    }
+                    ServerLifecycleStatus.STOPPING -> {
+                        // Un arrêt est en cours : ne pas inverser la transition.
+                        startForegroundWithNotification("Arrêt des serveurs...")
+                        return START_STICKY
+                    }
+                    ServerLifecycleStatus.STOPPED, ServerLifecycleStatus.ERROR -> Unit
+                }
                 startForegroundWithNotification("Démarrage des serveurs...")
-                startAllConfiguredEngines()
+                synchronized(lifecycleLock) {
+                    val gen = ++generation
+                    stopJob?.cancel()
+                    stopJob = null
+                    startJob?.cancel()
+                    startJob = serviceScope.launch { startAllConfiguredEngines(gen) }
+                }
             }
         }
         return START_STICKY
@@ -103,73 +130,96 @@ class FileServerForegroundService : Service() {
         }
     }
 
-    private fun startAllConfiguredEngines() {
-        serviceScope.launch {
-            val cfg = configRepository.configFlow.value
-            val localIp = networkMonitor.getLocalIpv4Address()
+    private fun publishRuntimeState(
+        gen: Long,
+        transform: (ServerRuntimeState) -> ServerRuntimeState
+    ): Boolean = synchronized(lifecycleLock) {
+        if (gen != generation) return false
+        telemetryRepository.updateRuntimeState(transform)
+        true
+    }
 
-            telemetryRepository.updateRuntimeState {
+    private inline fun <T> withCurrentGeneration(gen: Long, block: () -> T): T? =
+        synchronized(lifecycleLock) {
+            if (gen != generation) null else block()
+        }
+
+    private suspend fun startAllConfiguredEngines(gen: Long) {
+        val cfg = configRepository.configFlow.value
+        val localIp = networkMonitor.getLocalIpv4Address()
+
+        if (!publishRuntimeState(gen) {
                 it.copy(
                     status = ServerLifecycleStatus.STARTING,
                     localIpAddress = localIp,
                     lastError = null
                 )
             }
-            requestQuickTileRefresh()
+        ) return
+        requestQuickTileRefresh()
 
-            if (cfg.keepAwakeDuringTransfers) {
-                acquirePerformanceLocks()
-            } else {
-                releasePerformanceLocks()
-            }
+        if (cfg.keepAwakeDuringTransfers) {
+            if (withCurrentGeneration(gen) { acquirePerformanceLocks() } == null) return
+        } else {
+            if (withCurrentGeneration(gen) { releasePerformanceLocks() } == null) return
+        }
 
-            var sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, false, cfg.sftpPort)
-            var ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, false, cfg.ftpsPort)
-            var ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, false, cfg.ftpPort)
-            val errors = mutableListOf<String>()
+        var sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, false, cfg.sftpPort)
+        var ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, false, cfg.ftpsPort)
+        var ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, false, cfg.ftpPort)
+        val errors = mutableListOf<String>()
 
-            if (cfg.sftpEnabled) {
+        if (cfg.sftpEnabled) {
+            val started = withCurrentGeneration(gen) {
                 runCatching { sftpEngine.start(cfg.sftpPort) }
-                    .onSuccess {
-                        sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, true, cfg.sftpPort)
-                    }
-                    .onFailure { e ->
-                        val msg = "SFTP (${cfg.sftpPort}) : ${formatStartupError(e)}"
-                        errors.add(msg)
-                        sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, false, cfg.sftpPort, msg)
-                        logEntry(LogLevel.ERROR, ProtocolType.SFTP, msg)
-                    }
-            }
+            } ?: return
+            started
+                .onSuccess {
+                    sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, true, cfg.sftpPort)
+                }
+                .onFailure { e ->
+                    val msg = "SFTP (${cfg.sftpPort}) : ${formatStartupError(e)}"
+                    errors.add(msg)
+                    sftpInfo = ProtocolRuntimeInfo(ProtocolType.SFTP, false, cfg.sftpPort, msg)
+                    logEntry(LogLevel.ERROR, ProtocolType.SFTP, msg)
+                }
+        }
 
-            if (cfg.ftpsEnabled) {
+        if (cfg.ftpsEnabled) {
+            val started = withCurrentGeneration(gen) {
                 runCatching { ftpEnginesManager.startFtps(cfg.ftpsPort, localIp) }
-                    .onSuccess {
-                        ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, true, cfg.ftpsPort)
-                    }
-                    .onFailure { e ->
-                        val msg = "FTPS (${cfg.ftpsPort}) : ${formatStartupError(e)}"
-                        errors.add(msg)
-                        ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, false, cfg.ftpsPort, msg)
-                        logEntry(LogLevel.ERROR, ProtocolType.FTPS, msg)
-                    }
-            }
+            } ?: return
+            started
+                .onSuccess {
+                    ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, true, cfg.ftpsPort)
+                }
+                .onFailure { e ->
+                    val msg = "FTPS (${cfg.ftpsPort}) : ${formatStartupError(e)}"
+                    errors.add(msg)
+                    ftpsInfo = ProtocolRuntimeInfo(ProtocolType.FTPS, false, cfg.ftpsPort, msg)
+                    logEntry(LogLevel.ERROR, ProtocolType.FTPS, msg)
+                }
+        }
 
-            if (cfg.ftpEnabled) {
+        if (cfg.ftpEnabled) {
+            val started = withCurrentGeneration(gen) {
                 runCatching { ftpEnginesManager.startFtp(cfg.ftpPort, localIp) }
-                    .onSuccess {
-                        ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, true, cfg.ftpPort)
-                    }
-                    .onFailure { e ->
-                        val msg = "FTP (${cfg.ftpPort}) : ${formatStartupError(e)}"
-                        errors.add(msg)
-                        ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, false, cfg.ftpPort, msg)
-                        logEntry(LogLevel.ERROR, ProtocolType.FTP, msg)
-                    }
-            }
+            } ?: return
+            started
+                .onSuccess {
+                    ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, true, cfg.ftpPort)
+                }
+                .onFailure { e ->
+                    val msg = "FTP (${cfg.ftpPort}) : ${formatStartupError(e)}"
+                    errors.add(msg)
+                    ftpInfo = ProtocolRuntimeInfo(ProtocolType.FTP, false, cfg.ftpPort, msg)
+                    logEntry(LogLevel.ERROR, ProtocolType.FTP, msg)
+                }
+        }
 
-            val anyRunning = sftpInfo.active || ftpsInfo.active || ftpInfo.active
-            if (!anyRunning) {
-                telemetryRepository.updateRuntimeState {
+        val anyRunning = sftpInfo.active || ftpsInfo.active || ftpInfo.active
+        if (!anyRunning) {
+            if (publishRuntimeState(gen) {
                     it.copy(
                         status = ServerLifecycleStatus.ERROR,
                         localIpAddress = localIp,
@@ -179,25 +229,32 @@ class FileServerForegroundService : Service() {
                         lastError = errors.joinToString(" | ").ifBlank { "Aucun serveur n'a pu démarrer." }
                     )
                 }
-                releasePerformanceLocks()
-                mdnsAdvertiser.unregisterAll()
-                requestQuickTileRefresh()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-                return@launch
+            ) {
+                withCurrentGeneration(gen) {
+                    releasePerformanceLocks()
+                    mdnsAdvertiser.unregisterAll()
+                    requestQuickTileRefresh()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
             }
+            return
+        }
 
-            if (cfg.mdnsDiscoveryEnabled) {
+        if (cfg.mdnsDiscoveryEnabled) {
+            val registered = withCurrentGeneration(gen) {
                 mdnsAdvertiser.registerServices(
                     sftpPort = if (sftpInfo.active) cfg.sftpPort else null,
                     ftpsPort = if (ftpsInfo.active) cfg.ftpsPort else null,
                     ftpPort = if (ftpInfo.active) cfg.ftpPort else null
                 )
-            } else {
-                mdnsAdvertiser.unregisterAll()
             }
+            if (registered == null) return
+        } else {
+            if (withCurrentGeneration(gen) { mdnsAdvertiser.unregisterAll() } == null) return
+        }
 
-            telemetryRepository.updateRuntimeState {
+        if (!publishRuntimeState(gen) {
                 it.copy(
                     status = ServerLifecycleStatus.RUNNING,
                     localIpAddress = localIp,
@@ -208,20 +265,20 @@ class FileServerForegroundService : Service() {
                     startedAtMillis = System.currentTimeMillis()
                 )
             }
-            requestQuickTileRefresh()
+        ) return
+        requestQuickTileRefresh()
 
-            val summary = buildString {
-                append(localIp)
-                if (sftpInfo.active) append(" · SFTP:${cfg.sftpPort}")
-                if (ftpsInfo.active) append(" · FTPS:${cfg.ftpsPort}")
-                if (ftpInfo.active) append(" · FTP:${cfg.ftpPort}")
-            }
-            updateNotification(summary)
-            startTelemetryLoop()
+        val summary = buildString {
+            append(localIp)
+            if (sftpInfo.active) append(" · SFTP:${cfg.sftpPort}")
+            if (ftpsInfo.active) append(" · FTPS:${cfg.ftpsPort}")
+            if (ftpInfo.active) append(" · FTP:${cfg.ftpPort}")
         }
+        if (withCurrentGeneration(gen) { updateNotification(summary) } == null) return
+        startTelemetryLoop(gen)
     }
 
-    private fun startTelemetryLoop() {
+    private fun startTelemetryLoop(gen: Long) {
         telemetryJob?.cancel()
         telemetryJob = serviceScope.launch {
             val startedElapsedMillis = SystemClock.elapsedRealtime()
@@ -229,7 +286,7 @@ class FileServerForegroundService : Service() {
             var lastSampleElapsedMillis = startedElapsedMillis - TelemetryScheduler.ACTIVE_INTERVAL_MS
             var lastIpRefreshElapsedMillis = startedElapsedMillis
             var cachedIp = networkMonitor.getLocalIpv4Address()
-            while (isActive) {
+            while (isActive && gen == generation) {
                 val nowElapsedMillis = SystemClock.elapsedRealtime()
                 val elapsedMillis = nowElapsedMillis - lastSampleElapsedMillis
                 lastSampleElapsedMillis = nowElapsedMillis
@@ -284,13 +341,24 @@ class FileServerForegroundService : Service() {
     }
 
     private fun stopServersAndSelf() {
-        telemetryJob?.cancel()
-        telemetryJob = null
-        serviceScope.launch {
+        synchronized(lifecycleLock) {
+            val gen = ++generation
+            startJob?.cancel()
+            startJob = null
+            telemetryJob?.cancel()
+            telemetryJob = null
+            stopJob?.cancel()
             telemetryRepository.updateRuntimeState {
                 it.copy(status = ServerLifecycleStatus.STOPPING)
             }
-            runCatching { mdnsAdvertiser.unregisterAll() }
+            stopJob = serviceScope.launch { performStop(gen) }
+        }
+    }
+
+    private fun performStop(gen: Long) {
+        runCatching { mdnsAdvertiser.unregisterAll() }
+        val applied = synchronized(lifecycleLock) {
+            if (gen != generation) return@synchronized false
             runCatching { sftpEngine.stop() }
             runCatching { ftpEnginesManager.stopAll() }
             releasePerformanceLocks()
@@ -306,18 +374,50 @@ class FileServerForegroundService : Service() {
                     startedAtMillis = null
                 )
             }
-            requestQuickTileRefresh()
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            true
+        }
+        if (!applied) return
+        requestQuickTileRefresh()
+        synchronized(lifecycleLock) {
+            // Un nouveau démarrage a pu être demandé après l'arrêt : ne pas tuer le service.
+            if (gen != generation) return
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
         }
     }
 
     override fun onDestroy() {
-        telemetryJob?.cancel()
-        runCatching { mdnsAdvertiser.unregisterAll() }
-        runCatching { sftpEngine.stop() }
-        runCatching { ftpEnginesManager.stopAll() }
-        releasePerformanceLocks()
+        synchronized(lifecycleLock) {
+            generation++
+            startJob?.cancel()
+            startJob = null
+            stopJob?.cancel()
+            stopJob = null
+            telemetryJob?.cancel()
+            telemetryJob = null
+            runCatching { mdnsAdvertiser.unregisterAll() }
+            runCatching { sftpEngine.stop() }
+            runCatching { ftpEnginesManager.stopAll() }
+            releasePerformanceLocks()
+            val status = telemetryRepository.runtimeState.value.status
+            if (status == ServerLifecycleStatus.STARTING ||
+                status == ServerLifecycleStatus.RUNNING ||
+                status == ServerLifecycleStatus.STOPPING
+            ) {
+                telemetryRepository.updateRuntimeState { state ->
+                    state.copy(
+                        status = ServerLifecycleStatus.STOPPED,
+                        activeConnections = 0,
+                        uploadBytesPerSecond = 0L,
+                        downloadBytesPerSecond = 0L,
+                        sftpStatus = state.sftpStatus.copy(active = false),
+                        ftpsStatus = state.ftpsStatus.copy(active = false),
+                        ftpStatus = state.ftpStatus.copy(active = false),
+                        startedAtMillis = null
+                    )
+                }
+            }
+        }
         requestQuickTileRefresh()
         serviceScope.cancel()
         super.onDestroy()

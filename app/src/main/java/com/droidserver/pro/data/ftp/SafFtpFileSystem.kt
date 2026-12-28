@@ -20,6 +20,7 @@ import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -234,12 +235,16 @@ class SafFtpFile(
         if (accessModeProvider() == AccessMode.READ_ONLY) {
             throw IOException("Dossier partagé en lecture seule")
         }
+        if (offset < 0L) throw IOException("Offset de reprise invalide : $offset")
         val rootUri = rootUriProvider() ?: throw IOException("Racine SAF invalide")
         val target = resolver.createOrOpenFileForWrite(rootUri, virtualPath)
             ?: throw IOException("Impossible de créer le fichier : $virtualPath")
         cachedMeta = target
         metaResolved = true
-        val rawOut = resolver.openWriteStream(target, append = offset > 0L)
+        if (offset > 0L) {
+            return createResumeOutputStream(rootUri, target, offset)
+        }
+        val rawOut = resolver.openWriteStream(target, append = false)
         val start = System.currentTimeMillis()
         val fileName = name
 
@@ -301,6 +306,86 @@ class SafFtpFile(
                                 success = !ioFailed
                             )
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun createResumeOutputStream(
+        rootUri: String,
+        target: SafDocumentMeta,
+        offset: Long
+    ): OutputStream {
+        val start = System.currentTimeMillis()
+        val fileName = name
+        var ioFailed = false
+        val closed = AtomicBoolean(false)
+        // "rw" sans troncature : on positionne le curseur à l'offset demandé par REST.
+        val channel = resolver.openSeekableChannel(
+            rootUriString = rootUri,
+            meta = target,
+            readable = true,
+            writable = true,
+            truncate = false,
+            append = false,
+            onBytesDelta = { bytes, isUpload -> onBytesDelta(bytes, isUpload) },
+            onClosed = { _, totalWritten ->
+                val refreshed = resolver.resolveMeta(rootUri, virtualPath)
+                if (refreshed != null) {
+                    cachedMeta = refreshed
+                    metaResolved = true
+                } else {
+                    invalidateMeta()
+                }
+                onTransferCompleted(
+                    TransferRecord(
+                        id = EventIdGenerator.next(),
+                        timestampMillis = System.currentTimeMillis(),
+                        protocol = protocol,
+                        direction = TransferDirection.UPLOAD,
+                        fileName = fileName,
+                        virtualPath = virtualPath,
+                        bytesTransferred = totalWritten,
+                        durationMillis = (System.currentTimeMillis() - start).coerceAtLeast(1L),
+                        clientIp = "Client $protocol",
+                        success = !ioFailed
+                    )
+                )
+            }
+        )
+        try {
+            channel.position(offset)
+        } catch (t: Throwable) {
+            runCatching { channel.close() }
+            throw IOException("Reprise à l'offset $offset impossible pour $virtualPath", t)
+        }
+
+        return object : OutputStream() {
+            override fun write(b: Int) {
+                write(byteArrayOf(b.toByte()), 0, 1)
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                if (len <= 0) return
+                try {
+                    val buffer = ByteBuffer.wrap(b, off, len)
+                    while (buffer.hasRemaining()) {
+                        channel.write(buffer)
+                    }
+                } catch (e: IOException) {
+                    ioFailed = true
+                    throw e
+                }
+            }
+
+            override fun close() {
+                if (closed.compareAndSet(false, true)) {
+                    try {
+                        channel.close()
+                    } catch (e: IOException) {
+                        ioFailed = true
+                        throw e
                     }
                 }
             }

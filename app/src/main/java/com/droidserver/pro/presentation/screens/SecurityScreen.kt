@@ -139,6 +139,14 @@ fun SecurityScreen(
         }
     }
 
+    LaunchedEffect(state.credentialsSavedTick) {
+        // Ne vider le champ qu'après un enregistrement réussi : un mot de passe invalide
+        // ou une erreur d'écriture ne doit pas effacer la saisie de l'utilisateur.
+        if (state.credentialsSavedTick > 0) {
+            passwordText = ""
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -260,7 +268,6 @@ fun SecurityScreen(
                         Button(
                             onClick = {
                                 onSaveCredentials(usernameText, passwordText)
-                                passwordText = ""
                             },
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(

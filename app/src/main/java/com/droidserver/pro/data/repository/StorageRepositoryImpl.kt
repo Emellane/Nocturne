@@ -133,29 +133,51 @@ class StorageRepositoryImpl @Inject constructor(
             val rootUri = configRepository.configFlow.value.sharedFolderUri
                 ?: error("Aucun dossier partagé sélectionné.")
             var imported = 0
+            var lastFailureMessage: String? = null
             for (srcUri in sourceUris) {
-                val displayName = resolveDisplayName(srcUri) ?: "fichier_${System.currentTimeMillis()}"
-                val cleanName = sanitizeFileName(displayName) ?: "fichier_${System.currentTimeMillis()}"
-                val mimeType = context.contentResolver.getType(srcUri) ?: "application/octet-stream"
-                val targetPath = joinVirtualPath(targetDirPath, cleanName)
-                val targetMeta = safResolver.createOrOpenFileForWrite(rootUri, targetPath, mimeType)
-                    ?: continue
-                val copied = runCatching {
-                    context.contentResolver.openInputStream(srcUri)?.use { input ->
-                        safResolver.openWriteStream(targetMeta, append = false).use { output ->
-                            input.copyTo(output, bufferSize = 64 * 1024)
+                // Chaque fichier est importé dans sa propre transaction : un échec
+                // n'interrompt pas le lot et ne détruit jamais un fichier existant.
+                val outcome = runCatching {
+                    val displayName = resolveDisplayName(srcUri) ?: "fichier_${System.currentTimeMillis()}"
+                    val cleanName = sanitizeFileName(displayName) ?: "fichier_${System.currentTimeMillis()}"
+                    val mimeType = runCatching { context.contentResolver.getType(srcUri) }
+                        .getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "application/octet-stream"
+                    val tempName = ".nocturne_import_${System.currentTimeMillis()}_${System.nanoTime()}"
+                    val tempPath = joinVirtualPath(targetDirPath, tempName)
+                    val tempMeta = safResolver.createOrOpenFileForWrite(rootUri, tempPath, mimeType)
+                        ?: error("Impossible de créer le fichier temporaire pour « $cleanName ».")
+                    val copied = runCatching {
+                        val input = context.contentResolver.openInputStream(srcUri)
+                            ?: throw java.io.IOException("Flux source illisible : $cleanName")
+                        input.use { source ->
+                            safResolver.openWriteStream(tempMeta, append = false).use { output ->
+                                source.copyTo(output, bufferSize = 64 * 1024)
+                            }
                         }
-                    } ?: error("Flux source illisible")
-                }.isSuccess
-                if (copied) {
-                    safResolver.refreshMetaAfterWrite(rootUri, targetPath, targetMeta)
+                    }
+                    if (copied.isFailure) {
+                        runCatching { safResolver.delete(rootUri, tempPath) }
+                        throw copied.exceptionOrNull() ?: java.io.IOException("Copie impossible : $cleanName")
+                    }
+                    runCatching { safResolver.refreshMetaAfterWrite(rootUri, tempPath, tempMeta) }
+                    val targetPath = joinVirtualPath(targetDirPath, cleanName)
+                    if (!safResolver.renameOrMove(rootUri, tempPath, targetPath)) {
+                        runCatching { safResolver.delete(rootUri, tempPath) }
+                        error("Impossible de finaliser l'import de « $cleanName ».")
+                    }
                     imported++
-                } else {
-                    safResolver.delete(rootUri, targetPath)
+                }
+                if (outcome.isFailure) {
+                    lastFailureMessage = outcome.exceptionOrNull()?.message
                 }
             }
             if (imported == 0 && sourceUris.isNotEmpty()) {
-                error("Aucun fichier n'a pu être importé.")
+                error(
+                    lastFailureMessage?.takeIf { it.isNotBlank() }
+                        ?: "Aucun fichier n'a pu être importé."
+                )
             }
             imported
         }

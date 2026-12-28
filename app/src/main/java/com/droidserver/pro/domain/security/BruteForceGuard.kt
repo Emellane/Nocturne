@@ -38,7 +38,8 @@ class BruteForceGuard @Inject constructor(
             return true
         }
         if (state.lockedUntilMillis in 1..nowMillis) {
-            attemptsByIp.remove(normalizedIp)
+            // Suppression conditionnelle : ne pas effacer un échec enregistré concurremment.
+            attemptsByIp.remove(normalizedIp, state)
         }
         return false
     }

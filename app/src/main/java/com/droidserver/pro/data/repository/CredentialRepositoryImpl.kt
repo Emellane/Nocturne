@@ -52,21 +52,26 @@ class CredentialRepositoryImpl @Inject constructor(
 
     override suspend fun setUsername(username: String) {
         val clean = username.trim().ifBlank { "android" }
-        prefs.edit().putString(KEY_USERNAME, clean).apply()
+        val committed = prefs.edit().putString(KEY_USERNAME, clean).commit()
+        check(committed) { "Impossible d'enregistrer le nom d'utilisateur." }
         _usernameFlow.value = clean
     }
 
     override suspend fun setPassword(rawPassword: CharArray) {
-        require(rawPassword.size >= 8) { "Le mot de passe doit contenir au moins 8 caractères." }
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        val hash = derivePbkdf2(rawPassword, salt)
-        rawPassword.fill('\u0000')
+        try {
+            require(rawPassword.size >= 8) { "Le mot de passe doit contenir au moins 8 caractères." }
+            val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val hash = derivePbkdf2(rawPassword, salt)
 
-        prefs.edit()
-            .putString(KEY_PASS_SALT, Base64.getEncoder().encodeToString(salt))
-            .putString(KEY_PASS_HASH, Base64.getEncoder().encodeToString(hash))
-            .apply()
-        _hasPasswordConfiguredFlow.value = true
+            val committed = prefs.edit()
+                .putString(KEY_PASS_SALT, Base64.getEncoder().encodeToString(salt))
+                .putString(KEY_PASS_HASH, Base64.getEncoder().encodeToString(hash))
+                .commit()
+            check(committed) { "Impossible d'enregistrer le mot de passe." }
+            _hasPasswordConfiguredFlow.value = true
+        } finally {
+            rawPassword.fill('\u0000')
+        }
     }
 
     override fun generateRandomPassword(length: Int): String {
@@ -83,12 +88,16 @@ class CredentialRepositoryImpl @Inject constructor(
         val expectedUser = _usernameFlow.value
         val saltB64 = prefs.getString(KEY_PASS_SALT, null) ?: return false
         val hashB64 = prefs.getString(KEY_PASS_HASH, null) ?: return false
-        if (username != expectedUser || password.isEmpty()) return false
+        val salt = runCatching { Base64.getDecoder().decode(saltB64) }.getOrNull() ?: return false
+        val expectedHash = runCatching { Base64.getDecoder().decode(hashB64) }.getOrNull() ?: return false
+        if (salt.isEmpty() || expectedHash.isEmpty()) return false
 
-        val salt = Base64.getDecoder().decode(saltB64)
-        val expectedHash = Base64.getDecoder().decode(hashB64)
-        val actualHash = derivePbkdf2(password, salt)
-        return MessageDigest.isEqual(expectedHash, actualHash)
+        // Toujours effectuer la dérivation PBKDF2, même en cas d'utilisateur erroné ou
+        // de mot de passe vide : le temps de réponse ne doit pas révéler le compte valide.
+        val probe = if (password.isEmpty()) charArrayOf('\u0000') else password
+        val actualHash = runCatching { derivePbkdf2(probe, salt) }.getOrNull() ?: return false
+        val credentialsMatch = username == expectedUser && password.isNotEmpty()
+        return credentialsMatch && MessageDigest.isEqual(expectedHash, actualHash)
     }
 
     override suspend fun addAuthorizedKey(label: String, openSshPublicKey: String): Result<SshAuthorizedKey> {
@@ -153,8 +162,9 @@ class CredentialRepositoryImpl @Inject constructor(
             val array = JSONArray(json)
             buildList {
                 for (i in 0 until array.length()) {
-                    val obj = array.getJSONObject(i)
-                    add(
+                    // Une entrée corrompue ne doit pas effacer les autres clés autorisées.
+                    val item = runCatching {
+                        val obj = array.getJSONObject(i)
                         SshAuthorizedKey(
                             id = obj.getString("id"),
                             label = obj.getString("label"),
@@ -163,7 +173,8 @@ class CredentialRepositoryImpl @Inject constructor(
                             publicKeyLine = obj.getString("line"),
                             addedAtMillis = obj.optLong("addedAt", 0L)
                         )
-                    )
+                    }.getOrNull() ?: continue
+                    add(item)
                 }
             }
         }.getOrDefault(emptyList())
@@ -183,7 +194,8 @@ class CredentialRepositoryImpl @Inject constructor(
                 }
             )
         }
-        prefs.edit().putString(KEY_SSH_PUBKEYS, array.toString()).apply()
+        val committed = prefs.edit().putString(KEY_SSH_PUBKEYS, array.toString()).commit()
+        check(committed) { "Impossible d'enregistrer les clés SSH autorisées." }
     }
 
     companion object {

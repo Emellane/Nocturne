@@ -70,7 +70,8 @@ data class MainUiState(
     val safCurrentPath: String = "/",
     val safEntries: List<SafEntryInfo> = emptyList(),
     val feedbackMessage: String? = null,
-    val showFtpSecurityWarningDialog: Boolean = false
+    val showFtpSecurityWarningDialog: Boolean = false,
+    val credentialsSavedTick: Int = 0
 )
 
 @HiltViewModel
@@ -90,6 +91,7 @@ class MainViewModel @Inject constructor(
     private val feedbackFlow = MutableStateFlow<String?>(null)
     private val ftpWarningDialogFlow = MutableStateFlow(false)
     private val fingerprintFlow = MutableStateFlow("")
+    private val credentialsSavedTickFlow = MutableStateFlow(0)
 
     private val stableRuntimeFlow = telemetryRepository.runtimeState
         .map { runtime ->
@@ -136,7 +138,8 @@ class MainViewModel @Inject constructor(
         safEntriesFlow,
         feedbackFlow,
         ftpWarningDialogFlow,
-        fingerprintFlow
+        fingerprintFlow,
+        credentialsSavedTickFlow
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         MainUiState(
@@ -151,7 +154,8 @@ class MainViewModel @Inject constructor(
             safEntries = values[8] as List<SafEntryInfo>,
             feedbackMessage = values[9] as String?,
             showFtpSecurityWarningDialog = values[10] as Boolean,
-            hostKeyFingerprint = values[11] as String
+            hostKeyFingerprint = values[11] as String,
+            credentialsSavedTick = values[12] as Int
         )
     }.stateIn(
         scope = viewModelScope,
@@ -161,7 +165,11 @@ class MainViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            fingerprintFlow.value = cryptoManager.getHostKeyFingerprintSha256()
+            // Une erreur de génération/lecture de clé ne doit pas empêcher l'IP et
+            // l'explorateur SAF de s'initialiser.
+            fingerprintFlow.value = runCatching {
+                cryptoManager.getHostKeyFingerprintSha256()
+            }.getOrDefault("")
             refreshLocalIp()
             refreshSafBrowser("/")
         }
@@ -444,17 +452,37 @@ class MainViewModel @Inject constructor(
     }
 
     fun updateCredentials(username: String, newPassword: String) {
+        val trimmedUsername = username.trim()
+        if (trimmedUsername.isBlank()) {
+            feedbackFlow.value = "Le nom d'utilisateur ne peut pas être vide."
+            return
+        }
+        val passwordProvided = newPassword.isNotBlank()
+        // Valider AVANT toute écriture pour ne jamais modifier partiellement les identifiants.
+        if (passwordProvided && newPassword.length < 8) {
+            feedbackFlow.value = "Le mot de passe doit contenir au moins 8 caractères."
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
-            credentialRepository.setUsername(username)
-            if (newPassword.isNotBlank()) {
-                if (newPassword.length < 8) {
-                    feedbackFlow.value = "Le mot de passe doit contenir au moins 8 caractères."
-                    return@launch
+            val saved = runCatching {
+                credentialRepository.setUsername(trimmedUsername)
+                if (passwordProvided) {
+                    val chars = newPassword.toCharArray()
+                    try {
+                        credentialRepository.setPassword(chars)
+                    } finally {
+                        chars.fill('\u0000')
+                    }
                 }
-                val chars = newPassword.toCharArray()
-                credentialRepository.setPassword(chars)
             }
-            feedbackFlow.value = "Identifiants enregistrés de manière chiffrée."
+            saved
+                .onSuccess {
+                    credentialsSavedTickFlow.value += 1
+                    feedbackFlow.value = "Identifiants enregistrés de manière chiffrée."
+                }
+                .onFailure { err ->
+                    feedbackFlow.value = err.message ?: "Impossible d'enregistrer les identifiants."
+                }
         }
     }
 

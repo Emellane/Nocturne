@@ -52,6 +52,7 @@ class SafCacheIncrementalTest {
         provider.installStaticMocks()
         resolver = SafTreeResolver(provider.context)
         provider.installQueryMock()
+        provider.installStreamMocks()
     }
 
     @After
@@ -352,12 +353,81 @@ class SafCacheIncrementalTest {
         }
     }
 
+    @Test
+    fun `cross-folder rename failure rolls back move and restores existing destination`() {
+        val srcDir = provider.addDoc(provider.rootId, "in", isDirectory = true)
+        val dstDir = provider.addDoc(provider.rootId, "out", isDirectory = true)
+        val src = provider.addFile(srcDir.id, "report.txt", "source-content")
+        val dst = provider.addFile(dstDir.id, "archive.txt", "destination-content")
+        resolver.listChildrenMeta(ROOT, "/")
+        assertEquals("source-content", String(provider.fileContents[resolver.resolveMeta(ROOT, "/in/report.txt")!!.documentId]!!))
+        assertEquals("destination-content", String(provider.fileContents[resolver.resolveMeta(ROOT, "/out/archive.txt")!!.documentId]!!))
+        provider.failRename = { doc, newName -> doc.name == "report.txt" && newName == "archive.txt" }
+
+        assertFalse(resolver.renameOrMove(ROOT, "/in/report.txt", "/out/archive.txt"))
+
+        val finalSrc = resolver.resolveMeta(ROOT, "/in/report.txt")
+        val finalDst = resolver.resolveMeta(ROOT, "/out/archive.txt")
+        assertTrue(finalSrc != null && finalDst != null)
+        assertEquals("source-content", String(provider.fileContents[finalSrc!!.documentId]!!))
+        assertEquals("destination-content", String(provider.fileContents[finalDst!!.documentId]!!))
+        assertNull(resolver.resolveMeta(ROOT, "/out/report.txt"))
+        assertTrue(provider.docs.values.none { it.name.startsWith(".droidserver_bak_") || it.name.startsWith(".droidserver_tmp_") })
+        assertEquals(listOf("report.txt"), resolver.listChildrenMeta(ROOT, "/in")!!.map { it.name })
+        assertEquals(listOf("archive.txt"), resolver.listChildrenMeta(ROOT, "/out")!!.map { it.name })
+        assertTrue(src.id != finalSrc.documentId && dst.id != finalDst.documentId)
+    }
+
+    @Test
+    fun `cross-folder move fallback copies through temp file then replaces destination`() {
+        val srcDir = provider.addDoc(provider.rootId, "in", isDirectory = true)
+        val dstDir = provider.addDoc(provider.rootId, "out", isDirectory = true)
+        provider.addFile(srcDir.id, "photo.jpg", "new-bytes")
+        provider.addFile(dstDir.id, "cover.jpg", "old-bytes")
+        provider.failMove = { _, _, _ -> true }
+
+        assertTrue(resolver.renameOrMove(ROOT, "/in/photo.jpg", "/out/cover.jpg"))
+
+        val finalDst = resolver.resolveMeta(ROOT, "/out/cover.jpg")
+        assertTrue(finalDst != null)
+        assertEquals("new-bytes", String(provider.fileContents[finalDst!!.documentId]!!))
+        assertNull(resolver.resolveMeta(ROOT, "/in/photo.jpg"))
+        assertTrue(provider.docs.values.none {
+            it.name.startsWith(".droidserver_bak_") || it.name.startsWith(".droidserver_tmp_")
+        })
+        assertTrue(provider.docs.values.none { it.name == "photo.jpg" })
+        assertEquals(listOf("cover.jpg"), resolver.listChildrenMeta(ROOT, "/out")!!.map { it.name })
+    }
+
+    @Test
+    fun `cross-folder move fallback failure preserves existing destination and source`() {
+        val srcDir = provider.addDoc(provider.rootId, "in", isDirectory = true)
+        val dstDir = provider.addDoc(provider.rootId, "out", isDirectory = true)
+        val src = provider.addFile(srcDir.id, "photo.jpg", "new-bytes")
+        provider.addFile(dstDir.id, "cover.jpg", "old-bytes")
+        provider.failMove = { _, _, _ -> true }
+        provider.unreadableDocIds += src.id
+
+        assertFalse(resolver.renameOrMove(ROOT, "/in/photo.jpg", "/out/cover.jpg"))
+
+        val keptSrc = resolver.resolveMeta(ROOT, "/in/photo.jpg")
+        val keptDst = resolver.resolveMeta(ROOT, "/out/cover.jpg")
+        assertTrue(keptSrc != null && keptDst != null)
+        assertEquals("new-bytes", String(provider.fileContents[keptSrc!!.documentId]!!))
+        assertEquals("old-bytes", String(provider.fileContents[keptDst!!.documentId]!!))
+        assertTrue(provider.docs.values.none {
+            it.name.startsWith(".droidserver_bak_") || it.name.startsWith(".droidserver_tmp_")
+        })
+        assertEquals(listOf("photo.jpg"), resolver.listChildrenMeta(ROOT, "/in")!!.map { it.name })
+        assertEquals(listOf("cover.jpg"), resolver.listChildrenMeta(ROOT, "/out")!!.map { it.name })
+    }
+
     private companion object {
         const val ROOT = "content://com.example.documents/tree/root"
     }
 }
 
-private class FakeSafProvider {
+internal class FakeSafProvider {
     data class Doc(
         val id: String,
         val parentId: String?,
@@ -373,9 +443,14 @@ private class FakeSafProvider {
     private val treeUri: Uri = mockk(relaxed = true)
     val rootId = "root"
     val docs = LinkedHashMap<String, Doc>()
+    val fileContents = LinkedHashMap<String, ByteArray>()
+    val externalContents = LinkedHashMap<Uri, ByteArray>()
+    val externalNames = LinkedHashMap<Uri, String>()
     val queryLog = mutableListOf<String>()
     val hiddenDocumentQueries = mutableSetOf<String>()
+    val unreadableDocIds = mutableSetOf<String>()
     var failRename: ((Doc, String) -> Boolean)? = null
+    var failMove: ((Doc, Doc, Doc) -> Boolean)? = null
 
     private val docUris = LinkedHashMap<String, Uri>()
     private val childrenUris = LinkedHashMap<String, Uri>()
@@ -428,8 +503,10 @@ private class FakeSafProvider {
         }
         every { DocumentsContract.moveDocument(any(), any(), any(), any()) } answers {
             val doc = docById(docIdForUri(arg(1))) ?: return@answers null
+            val sourceParent = docById(docIdForUri(arg(2))) ?: return@answers null
             val destination = docById(docIdForUri(arg(3))) ?: return@answers null
             if (destination.mime != Document.MIME_TYPE_DIR) return@answers null
+            if (failMove?.invoke(doc, sourceParent, destination) == true) return@answers null
             val rekeyed = rekey(doc, parentId = destination.id, name = doc.name)
             uriFor(rekeyed.id)
         }
@@ -445,10 +522,14 @@ private class FakeSafProvider {
         every { contentResolver.query(any(), any(), null, null, null) } answers {
             val uri = arg<Uri>(0)
             val docId = docIdForUri(uri)
+            val externalName = externalNames[uri]
             if (docId != null && docs[docId] != null) {
                 queryLog.add("doc:$docId")
                 val doc = docs[docId]!!
                 if (doc.name in hiddenDocumentQueries) emptyCursor() else singleDocCursor(doc)
+            } else if (externalName != null) {
+                queryLog.add("external:$externalName")
+                externalNameCursor(externalName)
             } else {
                 val parentId = docIdForChildrenUri(uri) ?: error("Unknown query URI")
                 queryLog.add("list:$parentId")
@@ -457,9 +538,74 @@ private class FakeSafProvider {
         }
     }
 
+    fun installStreamMocks() {
+        every { contentResolver.openInputStream(any<Uri>()) } answers {
+            val uri = arg<Uri>(0)
+            val external = externalContents[uri]
+            if (external != null) {
+                java.io.ByteArrayInputStream(external)
+            } else {
+                val id = docIdForUri(uri)
+                if (id == null || id in unreadableDocIds || docs[id] == null) {
+                    null
+                } else {
+                    java.io.ByteArrayInputStream(fileContents[id] ?: ByteArray(0))
+                }
+            }
+        }
+        every { contentResolver.openOutputStream(any<Uri>(), any<String>()) } answers {
+            val uri = arg<Uri>(0)
+            val mode = arg<String>(1)
+            val id = docIdForUri(uri)
+            if (id == null || docs[id] == null) {
+                null
+            } else {
+                val buffer = java.io.ByteArrayOutputStream()
+                if (mode == "wa") buffer.write(fileContents[id] ?: ByteArray(0))
+                object : java.io.OutputStream() {
+                    private var closed = false
+                    override fun write(b: Int) {
+                        buffer.write(b)
+                    }
+
+                    override fun write(b: ByteArray, off: Int, len: Int) {
+                        buffer.write(b, off, len)
+                    }
+
+                    override fun close() {
+                        if (!closed) {
+                            closed = true
+                            val bytes = buffer.toByteArray()
+                            fileContents[id] = bytes
+                            updateDoc(id, size = bytes.size.toLong())
+                        }
+                    }
+                }
+            }
+        }
+        every { contentResolver.getType(any<Uri>()) } returns "application/octet-stream"
+    }
+
+    fun stubOpenFileDescriptorFailure() {
+        every { contentResolver.openFileDescriptor(any(), any()) } throws
+            java.io.IOException("Descripteur indisponible")
+    }
+
     fun addDoc(parentId: String, name: String, isDirectory: Boolean, size: Long = 0L): Doc {
         val mime = if (isDirectory) Document.MIME_TYPE_DIR else "application/octet-stream"
         return newDoc(parentId, name, mime, size)
+    }
+
+    fun addFile(parentId: String, name: String, content: String): Doc {
+        val bytes = content.toByteArray()
+        val doc = addDoc(parentId, name, isDirectory = false, size = bytes.size.toLong())
+        fileContents[doc.id] = bytes
+        return doc
+    }
+
+    fun registerExternalFile(uri: Uri, content: String, displayName: String = "external.bin") {
+        externalContents[uri] = content.toByteArray()
+        externalNames[uri] = displayName
     }
 
     fun updateDoc(id: String, size: Long? = null) {
@@ -501,6 +647,7 @@ private class FakeSafProvider {
         val oldId = doc.id
         docs.remove(oldId)
         docUris.remove(oldId)
+        val movedContent = fileContents.remove(oldId)
         val updated = doc.copy(
             id = "doc${nextId++}",
             parentId = parentId,
@@ -508,6 +655,7 @@ private class FakeSafProvider {
             lastModified = nextTimestamp++
         )
         docs[updated.id] = updated
+        if (movedContent != null) fileContents[updated.id] = movedContent
         val childIds = docs.values.filter { it.parentId == oldId }.map { it.id }
         for (childId in childIds) {
             docs[childId] = docs[childId]!!.copy(parentId = updated.id)
@@ -520,6 +668,7 @@ private class FakeSafProvider {
         for (childId in childIds) removeRecursively(childId)
         docs.remove(id)
         docUris.remove(id)
+        fileContents.remove(id)
     }
 
     private fun docById(id: String?): Doc? = id?.let { docs[it] }
@@ -537,6 +686,16 @@ private class FakeSafProvider {
         childrenUris.getOrPut(parentId) { mockk(relaxed = true) }
 
     private fun emptyCursor(): Cursor = childrenCursor(emptyList())
+
+    private fun externalNameCursor(name: String): Cursor {
+        val cursor = mockk<Cursor>(relaxed = true)
+        every { cursor.moveToFirst() } returns true
+        every { cursor.getColumnIndex(any()) } returns 0
+        every { cursor.isNull(any()) } returns false
+        every { cursor.getString(any()) } returns name
+        every { cursor.close() } returns Unit
+        return cursor
+    }
 
     private fun singleDocCursor(doc: Doc): Cursor = buildCursor(listOf(doc), singleDocument = true)
 

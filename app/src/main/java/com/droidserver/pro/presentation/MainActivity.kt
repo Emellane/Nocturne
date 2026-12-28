@@ -136,6 +136,14 @@ class MainActivity : ComponentActivity() {
                     contract = ActivityResultContracts.OpenDocument()
                 ) { uri ->
                     if (uri != null) {
+                        // Sans permission persistante, l'URI du sélecteur système devient
+                        // illisible après redémarrage ou mise en arrière-plan prolongée.
+                        runCatching {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
                         viewModel.onCustomPkcs12Picked(uri)
                     }
                 }

@@ -15,6 +15,9 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.KeyPair
@@ -60,12 +63,16 @@ class AndroidKeystoreCryptoManager @Inject constructor(
             }
         }
 
-        val kpg = KeyPairGenerator.getInstance("RSA")
-        kpg.initialize(3072, SecureRandom())
-        val pair = kpg.generateKeyPair()
+        val pair = generateHostKeyPair()
         saveEncryptedHostKeyPair(pair)
         cachedHostKeyPair = pair
         return pair
+    }
+
+    private fun generateHostKeyPair(): KeyPair {
+        val kpg = KeyPairGenerator.getInstance("RSA")
+        kpg.initialize(3072, SecureRandom())
+        return kpg.generateKeyPair()
     }
 
     fun getHostKeyFingerprintSha256(): String {
@@ -75,9 +82,12 @@ class AndroidKeystoreCryptoManager @Inject constructor(
 
     @Synchronized
     fun regenerateHostKeyPair(): String {
-        if (hostKeyFile.exists()) hostKeyFile.delete()
-        cachedHostKeyPair = null
-        getOrCreateHostKeyPair()
+        // Génère et persiste la nouvelle paire avant de remplacer le cache : un échec
+        // d'écriture laisse l'ancienne clé intacte au lieu de retourner silencieusement
+        // l'ancienne clé comme si la régénération avait réussi.
+        val pair = generateHostKeyPair()
+        saveEncryptedHostKeyPair(pair)
+        cachedHostKeyPair = pair
         return getHostKeyFingerprintSha256()
     }
 
@@ -93,9 +103,14 @@ class AndroidKeystoreCryptoManager @Inject constructor(
     fun getOrCreateTlsKeyStore(localIp: String): Pair<File, CharArray> {
         val passFile = File(context.filesDir, "ftps_ks_pass.enc")
         if (tlsKeystoreFile.exists() && passFile.exists()) {
-            val pass = runCatching { decryptBytes(passFile.readBytes()).decodeToString().toCharArray() }.getOrNull()
+            val pass = runCatching {
+                decryptBytes(passFile.readBytes()).decodeToString().toCharArray()
+            }.getOrNull()
             if (pass != null) {
-                return tlsKeystoreFile to pass
+                if (isUsableTlsKeyStore(tlsKeystoreFile, pass)) {
+                    return tlsKeystoreFile to pass
+                }
+                pass.fill('\u0000')
             }
         }
 
@@ -128,18 +143,55 @@ class AndroidKeystoreCryptoManager @Inject constructor(
         ks.load(null, null)
         ks.setKeyEntry("droidserver_ftps", kp.private, passwordChars, arrayOf(cert))
 
-        tlsKeystoreFile.outputStream().use { out ->
-            ks.store(out, passwordChars)
+        val ksBytes = java.io.ByteArrayOutputStream().use { buffer ->
+            ks.store(buffer, passwordChars)
+            buffer.toByteArray()
         }
-        passFile.writeBytes(encryptBytes(randomPass.encodeToByteArray()))
+        writeFileAtomically(tlsKeystoreFile, ksBytes)
+        writeFileAtomically(passFile, encryptBytes(randomPass.encodeToByteArray()))
         return tlsKeystoreFile to passwordChars
     }
+
+    private fun isUsableTlsKeyStore(ksFile: File, password: CharArray): Boolean = runCatching {
+        val ks = KeyStore.getInstance("PKCS12")
+        FileInputStream(ksFile).use { ks.load(it, password) }
+        val key = ks.getKey(TLS_KEY_ALIAS, password)
+        val cert = ks.getCertificate(TLS_KEY_ALIAS) as? java.security.cert.X509Certificate
+            ?: return@runCatching false
+        val now = System.currentTimeMillis()
+        key != null && now + 24L * 60 * 60 * 1000 <= cert.notAfter.time
+    }.getOrDefault(false)
 
     private fun saveEncryptedHostKeyPair(pair: KeyPair) {
         val pubBytes = pair.public.encoded
         val privBytes = pair.private.encoded
         val payload = buildBytePayload(pubBytes, privBytes)
-        hostKeyFile.writeBytes(encryptBytes(payload))
+        writeFileAtomically(hostKeyFile, encryptBytes(payload))
+    }
+
+    private fun writeFileAtomically(target: File, bytes: ByteArray) {
+        val parent = target.parentFile ?: throw IOException("Dossier parent introuvable pour ${target.name}")
+        if (!parent.exists() && !parent.mkdirs() && !parent.exists()) {
+            throw IOException("Impossible de créer le dossier ${parent.absolutePath}")
+        }
+        val temp = File(parent, ".${target.name}.tmp")
+        try {
+            FileOutputStream(temp).use { out ->
+                out.write(bytes)
+                out.fd.sync()
+            }
+            if (!temp.renameTo(target)) {
+                // Certains systèmes de fichiers refusent renameTo si la cible existe.
+                if (target.exists() && !target.delete()) {
+                    throw IOException("Impossible de remplacer ${target.name}")
+                }
+                if (!temp.renameTo(target)) {
+                    throw IOException("Impossible d'écrire ${target.name}")
+                }
+            }
+        } finally {
+            if (temp.exists()) temp.delete()
+        }
     }
 
     private fun loadEncryptedHostKeyPair(): KeyPair {
@@ -178,9 +230,14 @@ class AndroidKeystoreCryptoManager @Inject constructor(
     }
 
     private fun decryptBytes(blob: ByteArray): ByteArray {
+        if (blob.size < 2) throw IOException("Blob chiffré trop court")
         val ivLen = blob[0].toInt() and 0xFF
+        if (ivLen < 1 || ivLen > 32 || 1 + ivLen >= blob.size) {
+            throw IOException("Longueur d'IV invalide : $ivLen")
+        }
         val iv = blob.copyOfRange(1, 1 + ivLen)
         val ciphertext = blob.copyOfRange(1 + ivLen, blob.size)
+        if (ciphertext.size < 16) throw IOException("Texte chiffré trop court")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateWrappingKey(), GCMParameterSpec(128, iv))
         return cipher.doFinal(ciphertext)
@@ -198,12 +255,18 @@ class AndroidKeystoreCryptoManager @Inject constructor(
     }
 
     private fun splitBytePayload(data: ByteArray): Pair<ByteArray, ByteArray> {
-        val len = ((data[0].toInt() and 0xFF) shl 24) or
-            ((data[1].toInt() and 0xFF) shl 16) or
-            ((data[2].toInt() and 0xFF) shl 8) or
-            (data[3].toInt() and 0xFF)
-        val a = data.copyOfRange(4, 4 + len)
-        val b = data.copyOfRange(4 + len, data.size)
+        if (data.size < 4) throw IOException("Payload trop court")
+        val len = ((data[0].toLong() and 0xFF) shl 24) or
+            ((data[1].toLong() and 0xFF) shl 16) or
+            ((data[2].toLong() and 0xFF) shl 8) or
+            (data[3].toLong() and 0xFF)
+        if (len > data.size - 4L) throw IOException("Longueur de payload invalide : $len")
+        val a = data.copyOfRange(4, 4 + len.toInt())
+        val b = data.copyOfRange(4 + len.toInt(), data.size)
         return a to b
+    }
+
+    private companion object {
+        const val TLS_KEY_ALIAS = "droidserver_ftps"
     }
 }

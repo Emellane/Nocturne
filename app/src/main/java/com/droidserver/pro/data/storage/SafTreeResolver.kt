@@ -492,6 +492,73 @@ class SafTreeResolver @Inject constructor(
         // Déplacement entre dossiers différents
         val srcParentMeta = resolveMeta(rootUriString, srcParentPath) ?: return false
         val dstParentMeta = resolveMeta(rootUriString, dstParentPath) ?: return false
+        val existingDst = resolveMeta(rootUriString, dstNorm)?.takeIf { it.uri != srcMeta.uri }
+
+        fun restoreDestinationBackup(backupUri: Uri, backup: SafDocumentMeta) {
+            val restoredUri = runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, backupUri, backup.name)
+            }.getOrNull()
+            val restoredId = restoredUri?.let {
+                runCatching { DocumentsContract.getDocumentId(it) }.getOrNull()
+            }
+            val restoredMeta = if (restoredUri != null && restoredId != null) {
+                querySingleDocument(restoredUri, restoredId, dstNorm)?.takeIf { it.name == backup.name }
+            } else {
+                null
+            }
+            if (restoredMeta != null) {
+                val now = System.currentTimeMillis()
+                evictPath(rootUriString, dstNorm, includeDescendants = backup.isDirectory)
+                putMeta(rootUriString, dstNorm, restoredMeta, now)
+                upsertDirChild(rootUriString, dstParentPath, restoredMeta)
+            } else {
+                // La cible reste sous son nom de sauvegarde ou n'a pas pu être relue.
+                invalidatePathAndParent(rootUriString, dstNorm, backup.isDirectory)
+            }
+        }
+
+        fun rollbackMovedDocument(moved: Uri): Boolean {
+            val rollbackUri = runCatching {
+                DocumentsContract.moveDocument(
+                    context.contentResolver,
+                    moved,
+                    dstParentMeta.uri,
+                    srcParentMeta.uri
+                )
+            }.getOrNull() ?: return false
+            val rollbackId = runCatching { DocumentsContract.getDocumentId(rollbackUri) }.getOrNull()
+            val rollbackName = rollbackId?.let { querySingleDocument(rollbackUri, it, srcNorm)?.name }
+            if (rollbackName != null && rollbackName != srcMeta.name) {
+                runCatching {
+                    DocumentsContract.renameDocument(context.contentResolver, rollbackUri, srcMeta.name)
+                }
+            }
+            return true
+        }
+
+        fun invalidateFailedMove(strayName: String?) {
+            invalidatePathAndParent(rootUriString, srcNorm, srcMeta.isDirectory)
+            invalidatePathAndParent(
+                rootUriString,
+                dstNorm,
+                srcMeta.isDirectory || existingDst?.isDirectory == true
+            )
+            if (!strayName.isNullOrBlank() && strayName != newName && strayName != srcMeta.name) {
+                val actualPath = if (dstParentPath == "/") "/$strayName" else "$dstParentPath/$strayName"
+                invalidatePathAndParent(rootUriString, actualPath, srcMeta.isDirectory)
+            }
+        }
+
+        val backedUpUri = if (existingDst != null) {
+            val backupName = ".droidserver_bak_${System.currentTimeMillis()}_${existingDst.name}"
+            runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, existingDst.uri, backupName)
+            }.getOrNull()
+        } else {
+            null
+        }
+        // Impossible de mettre la cible existante à l'abri : ne pas risquer de l'écraser.
+        if (existingDst != null && backedUpUri == null) return false
 
         val movedUri = runCatching {
             DocumentsContract.moveDocument(
@@ -502,93 +569,122 @@ class SafTreeResolver @Inject constructor(
             )
         }.getOrNull()
 
-        if (movedUri != null) {
-            val finalUri = if (srcMeta.name != newName) {
-                runCatching {
-                    DocumentsContract.renameDocument(context.contentResolver, movedUri, newName)
-                }.getOrNull()
-            } else {
-                movedUri
+        if (movedUri == null) {
+            if (backedUpUri != null && existingDst != null) {
+                restoreDestinationBackup(backedUpUri, existingDst)
             }
-            val finalId = finalUri?.let {
-                runCatching { DocumentsContract.getDocumentId(it) }.getOrNull()
-            }
-            val queriedMeta = if (finalUri != null && finalId != null) {
-                querySingleDocument(finalUri, finalId, dstNorm)
-            } else {
-                null
-            }
-            val newMeta = queriedMeta?.takeIf { it.name == newName }
-            if (newMeta != null) {
-                val dstWasDir = cachedAsDirectory(rootUriString, dstNorm)
-                applyRenameToCaches(
-                    rootUriString = rootUriString,
-                    srcMeta = srcMeta,
-                    srcNorm = srcNorm,
-                    dstNorm = dstNorm,
-                    srcParentPath = srcParentPath,
-                    dstParentPath = dstParentPath,
-                    newMeta = newMeta,
-                    destinationWasDirectory = dstWasDir
-                )
-            } else {
-                // Le déplacement a réussi mais le nom final n'est pas certifié :
-                // invalider les deux côtés plutôt que de corrompre le cache.
-                invalidatePathAndParent(rootUriString, srcNorm, srcMeta.isDirectory)
-                invalidatePathAndParent(rootUriString, dstNorm, srcMeta.isDirectory)
-                val actualName = queriedMeta?.name ?: if (finalUri == null) srcMeta.name else null
-                if (actualName != null && actualName != newName) {
-                    val actualPath = if (dstParentPath == "/") {
-                        "/$actualName"
-                    } else {
-                        "$dstParentPath/$actualName"
+            // Repli portable : copie flux à flux via un nom temporaire si le fournisseur
+            // SAF ne gère pas moveDocument. La cible existante n'est remplacée qu'après
+            // une copie complète, via le renommage avec sauvegarde du même dossier.
+            if (srcMeta.isDirectory) return false
+            val tempName = ".droidserver_tmp_${System.currentTimeMillis()}_${System.nanoTime()}_${dstSegments.last()}"
+            val tempSegments = dstSegments.dropLast(1) + tempName
+            val tempNorm = toNormalizedString(tempSegments)
+            val tempMeta = createOrOpenFileForWrite(
+                rootUriString,
+                tempNorm,
+                srcMeta.mimeType ?: "application/octet-stream"
+            ) ?: return false
+            val copied = runCatching {
+                val input = context.contentResolver.openInputStream(srcMeta.uri)
+                    ?: throw IOException("Flux source illisible : ${srcMeta.name}")
+                input.use { source ->
+                    val output = context.contentResolver.openOutputStream(tempMeta.uri, "wt")
+                        ?: throw IOException("Flux cible indisponible : $tempNorm")
+                    output.use { target ->
+                        source.copyTo(target, bufferSize = 64 * 1024)
                     }
-                    invalidatePathAndParent(rootUriString, actualPath, srcMeta.isDirectory)
                 }
+            }.isSuccess
+            if (!copied) {
+                val cleaned = runCatching {
+                    DocumentsContract.deleteDocument(context.contentResolver, tempMeta.uri)
+                }.getOrDefault(false)
+                if (cleaned) {
+                    evictPath(rootUriString, tempNorm, includeDescendants = false)
+                    removeDirChild(rootUriString, dstParentPath, tempMeta.documentId, tempMeta.name)
+                } else {
+                    invalidatePathAndParent(rootUriString, tempNorm, invalidateDescendants = false)
+                }
+                return false
             }
-            return true
+            runCatching { refreshMetaAfterWrite(rootUriString, tempNorm, tempMeta) }
+            if (!renameOrMove(rootUriString, tempNorm, dstNorm)) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, tempMeta.uri) }
+                evictPath(rootUriString, tempNorm, includeDescendants = false)
+                removeDirChild(rootUriString, dstParentPath, tempMeta.documentId, tempMeta.name)
+                return false
+            }
+            val ok = runCatching {
+                DocumentsContract.deleteDocument(context.contentResolver, srcMeta.uri)
+            }.getOrDefault(false)
+            if (ok) {
+                evictPath(rootUriString, srcNorm, includeDescendants = false)
+                removeDirChild(rootUriString, srcParentPath, srcMeta.documentId, srcMeta.name)
+            }
+            return ok
         }
 
-        // Repli portable : copie flux à flux si le fournisseur SAF ne gère pas moveDocument
-        if (srcMeta.isDirectory) return false
-        val created = createOrOpenFileForWrite(
-            rootUriString,
-            dstNorm,
-            srcMeta.mimeType ?: "application/octet-stream"
-        ) ?: return false
-        val copied = runCatching {
-            val input = context.contentResolver.openInputStream(srcMeta.uri)
-                ?: throw IOException("Flux source illisible : ${srcMeta.name}")
-            input.use { source ->
-                val output = context.contentResolver.openOutputStream(created.uri, "wt")
-                    ?: throw IOException("Flux cible indisponible : $dstNorm")
-                output.use { target ->
-                    source.copyTo(target, bufferSize = 64 * 1024)
-                }
+        val finalUri = if (srcMeta.name != newName) {
+            runCatching {
+                DocumentsContract.renameDocument(context.contentResolver, movedUri, newName)
+            }.getOrNull()
+        } else {
+            movedUri
+        }
+
+        val finalId = finalUri?.let {
+            runCatching { DocumentsContract.getDocumentId(it) }.getOrNull()
+        }
+        val queriedMeta = if (finalUri != null && finalId != null) {
+            querySingleDocument(finalUri, finalId, dstNorm)
+        } else {
+            null
+        }
+        val newMeta = queriedMeta?.takeIf { it.name == newName }
+
+        // Le déplacement a eu lieu mais le nom final n'est pas celui demandé : annuler
+        // le déplacement et restaurer la cible sauvegardée pour ne rien perdre ni dupliquer.
+        if (finalUri == null || (queriedMeta != null && queriedMeta.name != newName)) {
+            val moved = finalUri ?: movedUri
+            val rolledBack = rollbackMovedDocument(moved)
+            if (backedUpUri != null && existingDst != null) {
+                restoreDestinationBackup(backedUpUri, existingDst)
             }
-        }.isSuccess
-        if (!copied) {
-            val cleaned = runCatching {
-                DocumentsContract.deleteDocument(context.contentResolver, created.uri)
-            }.getOrDefault(false)
-            if (cleaned) {
-                evictPath(rootUriString, dstNorm, includeDescendants = false)
-                removeDirChild(rootUriString, dstParentPath, created.documentId, created.name)
-            } else {
-                invalidatePathAndParent(rootUriString, dstNorm, invalidateDescendants = false)
-            }
+            invalidateFailedMove(if (rolledBack) null else (queriedMeta?.name ?: newName))
             return false
         }
 
-        refreshMetaAfterWrite(rootUriString, dstNorm, created)
-        val ok = runCatching {
-            DocumentsContract.deleteDocument(context.contentResolver, srcMeta.uri)
-        }.getOrDefault(false)
-        if (ok) {
-            evictPath(rootUriString, srcNorm, includeDescendants = false)
-            removeDirChild(rootUriString, srcParentPath, srcMeta.documentId, srcMeta.name)
+        var backupRemoved = false
+        if (backedUpUri != null) {
+            backupRemoved = runCatching {
+                DocumentsContract.deleteDocument(context.contentResolver, backedUpUri)
+            }.getOrDefault(false)
         }
-        return ok
+
+        if (newMeta != null) {
+            val dstWasDir = cachedAsDirectory(rootUriString, dstNorm) ||
+                existingDst?.isDirectory == true
+            applyRenameToCaches(
+                rootUriString = rootUriString,
+                srcMeta = srcMeta,
+                srcNorm = srcNorm,
+                dstNorm = dstNorm,
+                srcParentPath = srcParentPath,
+                dstParentPath = dstParentPath,
+                newMeta = newMeta,
+                destinationWasDirectory = dstWasDir
+            )
+        } else {
+            // Le déplacement a réussi mais le nom final n'est pas certifié :
+            // invalider les deux côtés plutôt que de corrompre le cache.
+            invalidatePathAndParent(rootUriString, srcNorm, srcMeta.isDirectory)
+            invalidatePathAndParent(rootUriString, dstNorm, srcMeta.isDirectory)
+        }
+        if (!backupRemoved && backedUpUri != null && !rootUriString.isNullOrBlank()) {
+            dirCache.remove(cacheKey(rootUriString, dstParentPath))
+        }
+        return true
     }
 
     fun openReadStream(meta: SafDocumentMeta) = context.contentResolver.openInputStream(meta.uri)
@@ -660,21 +756,27 @@ class SafTreeResolver @Inject constructor(
         onClosed: (totalRead: Long, totalWritten: Long) -> Unit
     ): SeekableByteChannel {
         val mode = when {
-            writable && readable -> if (truncate) "rwt" else "rw"
-            writable -> when {
-                append -> "wa"
-                truncate -> "wt"
-                else -> "w"
-            }
-            else -> "r"
+            !writable -> "r"
+            append && !readable -> "wa"
+            truncate -> if (readable) "rwt" else "wt"
+            // "w" tronque le fichier sur Android : utiliser "rw" pour toute écriture
+            // sans troncature explicite afin de préserver le contenu existant.
+            else -> "rw"
         }
 
         val pfd = try {
             context.contentResolver.openFileDescriptor(meta.uri, mode)
         } catch (e: Exception) {
-            // Certains fournisseurs SAF n'acceptent pas "rw" ou "rwt" -> repli vers "wt" / "w"
+            // Certains fournisseurs SAF n'acceptent pas "rw"/"rwt" : ne jamais retomber
+            // sur un mode qui tronquerait un fichier existant sans demande explicite.
             if (writable) {
-                context.contentResolver.openFileDescriptor(meta.uri, if (truncate) "wt" else "w")
+                when {
+                    append -> context.contentResolver.openFileDescriptor(meta.uri, "wa")
+                    truncate -> context.contentResolver.openFileDescriptor(meta.uri, "wt")
+                    !readable && meta.sizeBytes == 0L ->
+                        context.contentResolver.openFileDescriptor(meta.uri, "w")
+                    else -> throw e
+                }
             } else {
                 throw e
             }

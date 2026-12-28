@@ -26,6 +26,8 @@ import java.nio.file.NoSuchFileException
 import java.nio.file.OpenOption
 import java.nio.file.Path
 import java.nio.file.PathMatcher
+import java.nio.file.ProviderMismatchException
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.nio.file.WatchService
 import java.nio.file.attribute.BasicFileAttributeView
@@ -80,31 +82,30 @@ class SafNioFileSystemProvider(
         val safPath = path.toSafPath()
         val rootUri = rootUriProvider() ?: throw AccessDeniedException(safPath.toString())
 
-        val write = options.contains(StandardOpenOption.WRITE) ||
-            options.contains(StandardOpenOption.APPEND) ||
-            options.contains(StandardOpenOption.CREATE) ||
-            options.contains(StandardOpenOption.CREATE_NEW)
+        val append = options.contains(StandardOpenOption.APPEND)
+        val write = options.contains(StandardOpenOption.WRITE) || append
         val read = options.contains(StandardOpenOption.READ) || !write
         val truncate = options.contains(StandardOpenOption.TRUNCATE_EXISTING)
-        val append = options.contains(StandardOpenOption.APPEND)
+        val createNew = options.contains(StandardOpenOption.CREATE_NEW)
+        val create = options.contains(StandardOpenOption.CREATE) || createNew
 
         if (write && accessModeProvider() == AccessMode.READ_ONLY) {
             throw AccessDeniedException(safPath.toString(), null, "Dossier partagé en lecture seule")
         }
 
         val existing = resolver.resolveMeta(rootUri, safPath.virtualPath)
-        if (options.contains(StandardOpenOption.CREATE_NEW) && existing != null) {
+        if (createNew && existing != null) {
             throw FileAlreadyExistsException(safPath.toString())
         }
 
+        var createdNew = false
         val targetMeta = when {
             existing != null -> {
                 if (existing.isDirectory) throw IOException("Impossible d'ouvrir un dossier comme fichier : $safPath")
                 existing
             }
-            options.contains(StandardOpenOption.CREATE) ||
-                options.contains(StandardOpenOption.CREATE_NEW) ||
-                write -> {
+            create -> {
+                createdNew = true
                 resolver.createOrOpenFileForWrite(rootUri, safPath.virtualPath)
                     ?: throw IOException("Impossible de créer le fichier SAF : $safPath")
             }
@@ -114,49 +115,57 @@ class SafNioFileSystemProvider(
         val startTime = System.currentTimeMillis()
         val fileName = safPath.fileName?.toString() ?: targetMeta.name
 
-        return resolver.openSeekableChannel(
-            rootUriString = rootUri,
-            meta = targetMeta,
-            readable = read,
-            writable = write,
-            truncate = truncate,
-            append = append,
-            onBytesDelta = onBytesDelta,
-            onClosed = { totalRead, totalWritten ->
-                val duration = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
-                if (totalWritten > 0L) {
-                    onTransferCompleted(
-                        TransferRecord(
-                            id = EventIdGenerator.next(),
-                            timestampMillis = System.currentTimeMillis(),
-                            protocol = ProtocolType.SFTP,
-                            direction = TransferDirection.UPLOAD,
-                            fileName = fileName,
-                            virtualPath = safPath.virtualPath,
-                            bytesTransferred = totalWritten,
-                            durationMillis = duration,
-                            clientIp = clientIp,
-                            success = true
+        try {
+            return resolver.openSeekableChannel(
+                rootUriString = rootUri,
+                meta = targetMeta,
+                readable = read,
+                writable = write,
+                truncate = truncate,
+                append = append,
+                onBytesDelta = onBytesDelta,
+                onClosed = { totalRead, totalWritten ->
+                    val duration = (System.currentTimeMillis() - startTime).coerceAtLeast(1L)
+                    if (totalWritten > 0L) {
+                        onTransferCompleted(
+                            TransferRecord(
+                                id = EventIdGenerator.next(),
+                                timestampMillis = System.currentTimeMillis(),
+                                protocol = ProtocolType.SFTP,
+                                direction = TransferDirection.UPLOAD,
+                                fileName = fileName,
+                                virtualPath = safPath.virtualPath,
+                                bytesTransferred = totalWritten,
+                                durationMillis = duration,
+                                clientIp = clientIp,
+                                success = true
+                            )
                         )
-                    )
-                } else if (totalRead > 0L) {
-                    onTransferCompleted(
-                        TransferRecord(
-                            id = EventIdGenerator.next(),
-                            timestampMillis = System.currentTimeMillis(),
-                            protocol = ProtocolType.SFTP,
-                            direction = TransferDirection.DOWNLOAD,
-                            fileName = fileName,
-                            virtualPath = safPath.virtualPath,
-                            bytesTransferred = totalRead,
-                            durationMillis = duration,
-                            clientIp = clientIp,
-                            success = true
+                    } else if (totalRead > 0L) {
+                        onTransferCompleted(
+                            TransferRecord(
+                                id = EventIdGenerator.next(),
+                                timestampMillis = System.currentTimeMillis(),
+                                protocol = ProtocolType.SFTP,
+                                direction = TransferDirection.DOWNLOAD,
+                                fileName = fileName,
+                                virtualPath = safPath.virtualPath,
+                                bytesTransferred = totalRead,
+                                durationMillis = duration,
+                                clientIp = clientIp,
+                                success = true
+                            )
                         )
-                    )
+                    }
                 }
+            )
+        } catch (t: Throwable) {
+            // Ne pas laisser un fichier vide derrière soi si l'ouverture du canal échoue.
+            if (createdNew) {
+                runCatching { resolver.delete(rootUri, safPath.virtualPath) }
             }
-        )
+            throw t
+        }
     }
 
     override fun newDirectoryStream(
@@ -215,33 +224,109 @@ class SafNioFileSystemProvider(
     }
 
     override fun copy(source: Path, target: Path, vararg options: CopyOption) {
-        if (accessModeProvider() == AccessMode.READ_ONLY) {
-            throw AccessDeniedException(target.toString())
-        }
+        val replaceExisting = options.any { it == StandardCopyOption.REPLACE_EXISTING }
         val src = source.toSafPath()
         val dst = target.toSafPath()
         val rootUri = rootUriProvider() ?: throw AccessDeniedException(src.toString())
-        val srcMeta = resolver.resolveMeta(rootUri, src.virtualPath) ?: throw NoSuchFileException(src.toString())
-        if (srcMeta.isDirectory) {
-            createDirectory(dst)
-            return
+        if (accessModeProvider() == AccessMode.READ_ONLY) {
+            throw AccessDeniedException(dst.toString())
         }
-        val dstMeta = resolver.createOrOpenFileForWrite(rootUri, dst.virtualPath)
-            ?: throw IOException("Impossible de créer la cible SAF : $dst")
-        var copied = false
-        try {
+        if (src.virtualPath == dst.virtualPath) return
+        if (dst.segments.isEmpty()) throw FileAlreadyExistsException(dst.toString())
+        val srcMeta = resolver.resolveMeta(rootUri, src.virtualPath) ?: throw NoSuchFileException(src.toString())
+        if (srcMeta.isDirectory && isSameOrDescendant(dst, src)) {
+            throw IOException("Impossible de copier un dossier dans lui-même : $src -> $dst")
+        }
+        val dstMeta = resolver.resolveMeta(rootUri, dst.virtualPath)
+        if (dstMeta != null && !replaceExisting) {
+            throw FileAlreadyExistsException(dst.toString())
+        }
+        if (srcMeta.isDirectory) {
+            copyDirectory(rootUri, src, dst, dstMeta, options)
+        } else {
+            copyFile(rootUri, src, dst, srcMeta, dstMeta)
+        }
+    }
+
+    private fun isSameOrDescendant(candidate: SafNioPath, ancestor: SafNioPath): Boolean {
+        return candidate.segments.size >= ancestor.segments.size &&
+            candidate.segments.subList(0, ancestor.segments.size) == ancestor.segments
+    }
+
+    private fun stagingPath(nextTo: SafNioPath): SafNioPath {
+        val tempName = ".nocturne_copytmp_${System.currentTimeMillis()}_${System.nanoTime()}"
+        return SafNioPath(fileSystem, nextTo.segments.dropLast(1) + tempName)
+    }
+
+    private fun copyFile(
+        rootUri: String,
+        src: SafNioPath,
+        dst: SafNioPath,
+        srcMeta: SafDocumentMeta,
+        dstMeta: SafDocumentMeta?
+    ) {
+        if (dstMeta != null && dstMeta.isDirectory) {
+            throw FileAlreadyExistsException(dst.toString())
+        }
+        // Copie vers un fichier temporaire du même dossier, puis remplacement atomique
+        // via renameOrMove (qui sauvegarde/restaure une cible existante en cas d'échec).
+        val tempPath = stagingPath(dst)
+        val tempMeta = resolver.createOrOpenFileForWrite(
+            rootUri,
+            tempPath.virtualPath,
+            srcMeta.mimeType ?: "application/octet-stream"
+        ) ?: throw IOException("Impossible de créer la cible SAF : $dst")
+
+        val copied = runCatching {
             resolver.openReadStream(srcMeta).use { input ->
-                resolver.openWriteStream(dstMeta).use { output ->
+                resolver.openWriteStream(tempMeta, append = false).use { output ->
                     input.copyTo(output, bufferSize = 64 * 1024)
                 }
             }
-            copied = true
-        } finally {
-            if (copied) {
-                resolver.refreshMetaAfterWrite(rootUri, dst.virtualPath, dstMeta)
-            } else {
-                resolver.invalidatePathAndParent(rootUri, dst.virtualPath)
+        }
+        if (copied.isFailure) {
+            runCatching { resolver.delete(rootUri, tempPath.virtualPath) }
+            resolver.invalidatePathAndParent(rootUri, tempPath.virtualPath)
+            throw IOException("Copie impossible : $src -> $dst", copied.exceptionOrNull())
+        }
+        runCatching { resolver.refreshMetaAfterWrite(rootUri, tempPath.virtualPath, tempMeta) }
+        if (!resolver.renameOrMove(rootUri, tempPath.virtualPath, dst.virtualPath)) {
+            runCatching { resolver.delete(rootUri, tempPath.virtualPath) }
+            resolver.invalidatePathAndParent(rootUri, tempPath.virtualPath)
+            throw IOException("Impossible de finaliser la copie : $src -> $dst")
+        }
+    }
+
+    private fun copyDirectory(
+        rootUri: String,
+        src: SafNioPath,
+        dst: SafNioPath,
+        dstMeta: SafDocumentMeta?,
+        options: Array<out CopyOption>
+    ) {
+        val useStaging = dstMeta != null
+        val targetDir = if (useStaging) stagingPath(dst) else dst
+        if (resolver.createDirectory(rootUri, targetDir.virtualPath) == null) {
+            throw IOException("Impossible de créer le dossier cible : $dst")
+        }
+        try {
+            val children = resolver.listChildrenMeta(rootUri, src.virtualPath)
+                ?: throw NoSuchFileException(src.toString())
+            for (child in children) {
+                val childSrc = SafNioPath(
+                    fs = fileSystem,
+                    segments = src.segments + child.name,
+                    preloadedMeta = child
+                )
+                val childDst = SafNioPath(fileSystem, targetDir.segments + child.name)
+                copy(childSrc, childDst, *options)
             }
+            if (useStaging && !resolver.renameOrMove(rootUri, targetDir.virtualPath, dst.virtualPath)) {
+                throw IOException("Impossible de finaliser la copie du dossier : $src -> $dst")
+            }
+        } catch (t: Throwable) {
+            runCatching { resolver.delete(rootUri, targetDir.virtualPath) }
+            throw t
         }
     }
 
@@ -252,8 +337,16 @@ class SafNioFileSystemProvider(
         val src = source.toSafPath()
         val dst = target.toSafPath()
         val rootUri = rootUriProvider() ?: throw AccessDeniedException(src.toString())
-        if (resolver.resolveMeta(rootUri, src.virtualPath) == null) {
-            throw NoSuchFileException(src.toString())
+        if (src.virtualPath == dst.virtualPath) return
+        if (dst.segments.isEmpty()) throw FileAlreadyExistsException(dst.toString())
+        val replaceExisting = options.any { it == StandardCopyOption.REPLACE_EXISTING }
+        val srcMeta = resolver.resolveMeta(rootUri, src.virtualPath) ?: throw NoSuchFileException(src.toString())
+        val dstMeta = resolver.resolveMeta(rootUri, dst.virtualPath)
+        if (dstMeta != null && !replaceExisting) {
+            throw FileAlreadyExistsException(dst.toString())
+        }
+        if (srcMeta.isDirectory && isSameOrDescendant(dst, src)) {
+            throw IOException("Impossible de déplacer un dossier dans lui-même : $src -> $dst")
         }
         if (!resolver.renameOrMove(rootUri, src.virtualPath, dst.virtualPath)) {
             throw IOException("Renommage/déplacement refusé par SAF : $src -> $dst")
@@ -424,11 +517,84 @@ class SafNioFileSystem(
                 append(part)
             }
         }
-        return SafNioPath(this, safProvider.normalizeSegments(combined), isAbsolutePath = true)
+        return SafNioPath(
+            fs = this,
+            segments = safProvider.normalizeSegments(combined),
+            isAbsolutePath = combined.startsWith("/")
+        )
     }
 
     override fun getPathMatcher(syntaxAndPattern: String): PathMatcher {
-        return PathMatcher { true }
+        val separator = syntaxAndPattern.indexOf(':')
+        if (separator <= 0) {
+            throw IllegalArgumentException("Syntaxe de PathMatcher invalide : $syntaxAndPattern")
+        }
+        val syntax = syntaxAndPattern.substring(0, separator)
+        val expression = syntaxAndPattern.substring(separator + 1)
+        val regex = when (syntax) {
+            "regex" -> expression
+            "glob" -> globToRegex(expression)
+            else -> throw UnsupportedOperationException("Syntaxe PathMatcher non prise en charge : $syntax")
+        }
+        val compiled = Regex(regex)
+        return PathMatcher { path -> compiled.matches(path.toString()) }
+    }
+
+    private fun globToRegex(glob: String): String {
+        val regex = StringBuilder("^")
+        var i = 0
+        while (i < glob.length) {
+            when (val c = glob[i]) {
+                '*' -> {
+                    if (i + 1 < glob.length && glob[i + 1] == '*') {
+                        regex.append(".*")
+                        i++
+                    } else {
+                        regex.append("[^/]*")
+                    }
+                }
+                '?' -> regex.append("[^/]")
+                '[' -> {
+                    val end = glob.indexOf(']', i + 1)
+                    if (end > i) {
+                        var charClass = glob.substring(i + 1, end)
+                        if (charClass.startsWith("!")) charClass = "^" + charClass.substring(1)
+                        regex.append('[').append(charClass).append(']')
+                        i = end
+                    } else {
+                        regex.append("\\[")
+                    }
+                }
+                '{' -> {
+                    val end = glob.indexOf('}', i + 1)
+                    if (end > i) {
+                        val parts = glob.substring(i + 1, end).split(',')
+                        regex.append("(?:").append(parts.joinToString("|") { Regex.escape(it) }).append(")")
+                        i = end
+                    } else {
+                        regex.append("\\{")
+                    }
+                }
+                '\\' -> {
+                    if (i + 1 < glob.length) {
+                        regex.append(Regex.escape(glob[i + 1].toString()))
+                        i++
+                    } else {
+                        regex.append("\\\\")
+                    }
+                }
+                else -> {
+                    if (c.isLetterOrDigit() || c == '/' || c == '_' || c == '-' || c == '.') {
+                        regex.append(c)
+                    } else {
+                        regex.append(Regex.escape(c.toString()))
+                    }
+                }
+            }
+            i++
+        }
+        regex.append('$')
+        return regex.toString()
     }
 
     override fun getUserPrincipalLookupService(): UserPrincipalLookupService {
@@ -501,7 +667,11 @@ class SafNioPath(
     override fun resolveSibling(other: String): Path = parent?.resolve(other) ?: fs.getPath(other)
 
     override fun relativize(other: Path): Path {
-        val o = (other as? SafNioPath)?.segments ?: return other
+        if (other !is SafNioPath) throw ProviderMismatchException(other.toString())
+        if (isAbsolute() != other.isAbsolute()) {
+            throw IllegalArgumentException("Impossible de relativiser un chemin absolu et un chemin relatif")
+        }
+        val o = other.segments
         var common = 0
         while (common < segments.size && common < o.size && segments[common] == o[common]) {
             common++

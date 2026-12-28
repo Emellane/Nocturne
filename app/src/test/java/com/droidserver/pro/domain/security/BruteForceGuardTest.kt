@@ -73,4 +73,24 @@ class BruteForceGuardTest {
         assertTrue(guard.isBlocked(ipv6A, nowMillis = 5_000L))
         assertFalse(guard.isBlocked(ipv6B, nowMillis = 5_000L))
     }
+
+    @Test
+    fun `after lockout expiry a new failure starts a fresh count`() {
+        val guard = BruteForceGuard(configRepo, telemetryRepo)
+        val ip = "192.168.1.77"
+
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 1_000L)
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 2_000L)
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 3_000L)
+        assertTrue(guard.isBlocked(ip, nowMillis = 10_000L))
+        assertFalse(guard.isBlocked(ip, nowMillis = 64_000L))
+
+        // L'état expiré a été purgé : deux nouveaux échecs ne suffisent pas à rebloquer.
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 65_000L)
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 66_000L)
+        assertFalse(guard.isBlocked(ip, nowMillis = 66_500L))
+
+        guard.recordFailure(ip, ProtocolType.SFTP, "android", nowMillis = 67_000L)
+        assertTrue(guard.isBlocked(ip, nowMillis = 67_500L))
+    }
 }

@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x (current: 1.0.10) | Yes |
+| 1.0.x (current: 1.0.11) | Yes |
 | Older versions | No |
 
 ## Reporting a vulnerability

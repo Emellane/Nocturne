@@ -1,8 +1,30 @@
 # Changelog
 
-All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` and `1.0.10` are in the repository (the release signing key is not available locally, so no signed `1.0.9` or `1.0.10` APK has been produced); earlier entries are reconstructed from the repository history.
+All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9`, `1.0.10` and `1.0.11` are in the repository (the release signing key is not available locally, so no signed APK has been produced for them); earlier entries are reconstructed from the repository history.
 
 ## [Unreleased]
+
+## [1.0.11] - 2026-12-28
+
+### Fixed
+
+- SAF data safety: cross-folder moves now back up and restore an existing destination when `moveDocument` fails, fall back to a stream copy through a temporary file (renamed atomically) when the provider does not support `moveDocument`, and never delete an existing destination before the new content is complete.
+- SAF imports: each imported file is written to a temporary document and renamed into place in its own transaction, so a failed import neither destroys an existing file nor aborts the rest of the batch.
+- NIO SAF file system: `copy`/`move` honor `REPLACE_EXISTING` (raising `FileAlreadyExistsException` otherwise), copy directories recursively through a staging directory, and reject copying/moving a directory into itself.
+- `newByteChannel` enforces `CREATE_NEW`, missing-file, directory and read-only checks, deletes a newly created document if opening the descriptor fails, and never removes an existing file on failure.
+- FTP/FTPS `REST` resume: writing at a positive offset now opens a read/write seekable channel positioned at the offset instead of truncating the file; negative offsets are rejected.
+- Credentials: username/password writes use synchronous `commit()` with failure checks, PBKDF2 runs even for a wrong username or empty password (reducing timing differences), malformed stored hashes fail closed, and one corrupted authorized-key entry no longer hides the others.
+- Keystore/crypto: existing FTPS keystore, password and certificate expiry are validated before reuse, generated host keys and TLS files are written atomically, host-key regeneration persists the new key before swapping the cache, and malformed encrypted blobs are bounds-checked.
+- Custom PKCS#12: imported atomically to a temporary file and validated (empty password, private key with certificate, non-expired certificate) with an explicit startup error instead of silently falling back to the generated keystore.
+- Session counters: FTPS, FTP and SFTP only decrement counters for sessions that were actually counted, so rejected/blocked sessions no longer drift the active-connection total; counters are cleared on stop.
+- Foreground service lifecycle: start/stop transitions are serialized with a generation guard so duplicate starts are ignored, stale start/stop jobs cannot publish state or stop newer servers, and `onDestroy` resets a stale `STARTING`/`RUNNING`/`STOPPING` state to `STOPPED`.
+- Startup validation: FTP/FTPS passive port range must be within 1024-65535, ordered (start <= end) and disjoint from enabled control ports.
+- Brute-force guard: expired lockout state is removed conditionally so a concurrent failed attempt is not discarded.
+- UI/credentials: username and password are validated before writing, the password field is cleared only after a successful save, character arrays are wiped in `finally`, a host-key fingerprint error no longer blocks IP/SAF initialization, the PKCS#12 picker URI requests a persistable permission, and the dashboard/quick tile treat `STOPPING` as non-restartable.
+
+### Added
+
+- Regression JVM tests for cross-folder SAF move rollback/fallback, transactional imports, NIO copy/move/channel/path/matcher behavior, FTP resume at offset, passive port validation and lockout expiry reset (66 tests across 12 suites, up from 47 across 9).
 
 ## [1.0.10] - 2026-12-28
 

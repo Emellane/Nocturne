@@ -68,6 +68,28 @@ class ValidateServerStartupUseCase @Inject constructor(
             )
         }
 
+        if (config.ftpsEnabled || config.ftpEnabled) {
+            val passiveStart = config.passivePortStart
+            val passiveEnd = config.passivePortEnd
+            if (passiveStart !in 1024..65535 || passiveEnd !in 1024..65535) {
+                return StartValidationResult.Blocked(
+                    "La plage de ports passifs ($passiveStart-$passiveEnd) doit être comprise entre 1024 et 65535."
+                )
+            }
+            if (passiveStart > passiveEnd) {
+                return StartValidationResult.Blocked(
+                    "Le port passif de début ($passiveStart) doit être inférieur ou égal au port passif de fin ($passiveEnd)."
+                )
+            }
+            for ((name, port) in ports) {
+                if (port in passiveStart..passiveEnd) {
+                    return StartValidationResult.Blocked(
+                        "La plage de ports passifs ($passiveStart-$passiveEnd) ne doit pas inclure le port $name ($port)."
+                    )
+                }
+            }
+        }
+
         return StartValidationResult.Ready
     }
 }

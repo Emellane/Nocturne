@@ -37,7 +37,10 @@ class DroidServerQuickTileService : TileService() {
         val isRunningOrStarting = currentStatus == ServerLifecycleStatus.RUNNING ||
             currentStatus == ServerLifecycleStatus.STARTING
 
-        if (isRunningOrStarting) {
+        if (currentStatus == ServerLifecycleStatus.STOPPING) {
+            // Arrêt déjà en cours : réémettre stop (idempotent) sans jamais redémarrer.
+            toggleServerUseCase.stop()
+        } else if (isRunningOrStarting) {
             toggleServerUseCase.stop()
         } else {
             when (toggleServerUseCase.start()) {
