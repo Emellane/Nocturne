@@ -1,8 +1,21 @@
 # Changelog
 
-All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` is in the repository (the release signing key is not available locally, so no signed `1.0.9` APK has been produced); earlier entries are reconstructed from the repository history.
+All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` and `1.0.10` are in the repository (the release signing key is not available locally, so no signed `1.0.9` or `1.0.10` APK has been produced); earlier entries are reconstructed from the repository history.
 
 ## [Unreleased]
+
+## [1.0.10] - 2026-12-28
+
+### Changed
+
+- Background cost: the foreground service no longer acquires a `WIFI_MODE_FULL_LOW_LATENCY` Wi-Fi lock. The optional keep-awake setting now only holds a `PARTIAL_WAKE_LOCK` (4-hour safety timeout) while the servers run; its label reads "Maintien actif (CPU)" / "Keep awake (CPU)". The unused `ACCESS_WIFI_STATE` and `CHANGE_WIFI_MULTICAST_STATE` permissions were removed.
+- Adaptive telemetry loop: refreshes every second while a session or transfer is active, backs off to one wake-up every 10 s when idle, never overshoots the idle auto-stop deadline, and wakes immediately on activity signals (active bytes, completed transfer or log entry). Transfer speeds are computed from the actual elapsed time between samples.
+- Completed transfers no longer emit `runtimeState` individually: `totalBytesTransferred` is accumulated and published with the existing 200 ms snapshot window.
+- Showcase site and mockup copy no longer mention a low-latency Wi-Fi mode; the feature card now describes adaptive telemetry and idle auto-stop.
+
+### Added
+
+- JVM tests for telemetry batching, elapsed-time speed scaling, activity wake-ups and timeouts, the adaptive loop scheduler, and the wake-lock helper.
 
 ## [1.0.9] - 2026-12-27
 

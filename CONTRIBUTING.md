@@ -5,7 +5,7 @@ Thanks for considering a contribution. Nocturne is an Android app (Kotlin, Jetpa
 ## Reporting bugs and proposing changes
 
 - Open an issue on GitHub: <https://github.com/Emellane/Nocturne/issues>.
-- Include the app version (currently `1.0.9`), your Android version and device or emulator, the protocol involved (SFTP, FTPS or FTP) and clear reproduction steps.
+- Include the app version (currently `1.0.10`), your Android version and device or emulator, the protocol involved (SFTP, FTPS or FTP) and clear reproduction steps.
 - For security vulnerabilities, do **not** open a public issue. Follow [SECURITY.md](SECURITY.md).
 - For larger changes or new features, open an issue first so the approach can be agreed before writing code.
 

@@ -13,7 +13,7 @@ Nocturne turns an Android phone into a local file server. Built with **Kotlin** 
 - **Theme:** dark *soft slate* (readable anthracite) with **pastel** accents — mint, periwinkle blue, peach and dusty rose (Material 3)
 - **Icon:** mosaic of 136 small 3D cubes in pastel mint and pastel blue on an anthracite background
 - **Minimum Android:** Android 14+ (`minSdk = 34`, `targetSdk = 35`)
-- **Current version:** **1.0.9** (`versionCode = 10`)
+- **Current version:** **1.0.10** (`versionCode = 11`)
 
 ## Features
 
@@ -127,7 +127,7 @@ Every application change bumps the version **before** building:
 - each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder;
 - user-visible changes are recorded under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and moved to the new version when it is released.
 
-Current version: **1.0.9** (`versionCode = 10`). The latest published GitHub release and downloadable APK remain **1.0.8**, the most recent signed release.
+Current version: **1.0.10** (`versionCode = 11`). The latest published GitHub release and downloadable APK remain **1.0.8**, the most recent signed release.
 
 ## Signed Release Build
 
@@ -189,7 +189,7 @@ Android does not define `user.home`, `user.name` or `javax.management`. Before `
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests and pull request guidelines
 - [SECURITY.md](SECURITY.md) — private vulnerability reporting and scope
 - [docs/AUDIT_UI_UX.md](docs/AUDIT_UI_UX.md) — UI/UX audit and redesign notes
-- [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) — performance audit, optimizations and release build notes (through 1.0.9)
+- [docs/AUDIT_PERFORMANCE.md](docs/AUDIT_PERFORMANCE.md) - performance audit, optimizations and release build notes (through 1.0.10)
 - [docs/mockups/nocturne-mockup.html](docs/mockups/nocturne-mockup.html) — high-fidelity UI mockup (source of the screenshots), regenerated with `docs/mockups/generate_mockups.py`
 - [site/index.html](site/index.html) — static showcase website (English)
 - [site/fr.html](site/fr.html) — static showcase website (French)

@@ -1,4 +1,4 @@
-# Nocturne — Performance Audit & Optimizations (1.0.9)
+# Nocturne — Performance Audit & Optimizations (1.0.10)
 
 _Scope: Nocturne Android application (Kotlin, Jetpack Compose, Hilt, SFTP/FTPS/FTP servers) and its GitHub Pages showcase site._
 _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 release build attempt (no Android device/emulator available for on-device Macrobenchmark or Perfetto traces)._
@@ -78,3 +78,24 @@ _Method: static code review, debug APK analysis (`apkanalyzer`), and a full R8 r
   - `:app:lintDebug`: 0 errors, 69 warnings (unchanged pre-existing dependency/target warnings).
   - `:app:assembleDebug` and `:app:assembleRelease`: BUILD SUCCESSFUL. Debug APK 70,579,623 bytes (`versionCode 10`, `versionName 1.0.9`); unsigned R8 release APK 10,474,264 bytes.
 - Not verified on a device: no ADB device or emulator was attached, so provider query counts on real DocumentsProviders, wall-clock upload throughput without the per-close `fsync`, instrumented `androidTest`/Macrobenchmark suites and Perfetto traces were not measured; the gains above are established by code paths and fake-provider query logs, not on-device profiling. No signed `1.0.9` release APK was produced because the release keystore is not available locally; the published release and APK remain `1.0.8`.
+
+## Follow-up Optimizations (1.0.10)
+
+### Background cost: CPU-only wake lock and adaptive telemetry loop
+
+- Removed the persistent `WIFI_MODE_FULL_LOW_LATENCY` Wi-Fi lock. Per the Android 37 SDK `WifiManager` sources, this mode is only active while the screen is on and the application is in the foreground, yet it consumes more power; `WIFI_MODE_FULL_HIGH_PERF` is automatically mapped to `LOW_LATENCY` on API 34+. The keep-awake setting now only acquires a `PARTIAL_WAKE_LOCK` (`DroidServerPro::ServerLock`, non-reference-counted, 4-hour safety timeout) through `ServerPerformanceLocks`. The unused `ACCESS_WIFI_STATE` and `CHANGE_WIFI_MULTICAST_STATE` permissions were removed from the manifest (the merged manifest keeps `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` and `WAKE_LOCK`). The toggle is relabeled "Maintien actif (CPU)" / "Keep awake (CPU)".
+- The 1-second telemetry loop is now adaptive:
+  - `TelemetryScheduler.nextDelayMillis(now, busy, lastActivity, idleAutoStopMinutes)` returns 1 s while a session or transfer is active, and 10 s when idle; the idle wait is capped to the remaining idle auto-stop delay (minimum 1 ms) so the server still stops on time.
+  - `ServerTelemetryRepositoryImpl` exposes a conflated `Channel<Unit>` wait (`awaitActivitySignal(timeoutMillis)`), signalled by the idle→active transition of pending transfer bytes, by completed transfers and by log entries (session open/close, errors, security events). The loop therefore wakes immediately on connection or transfer activity instead of polling every second.
+  - Speeds are derived from the actual elapsed time between samples (`bytes * 1000 / elapsedMillis`) instead of assuming a fixed 1-second tick; the local IP address is still refreshed at most every 10 s.
+  - At idle, the loop performs 6 wake-ups per minute instead of 60 (−90 %), and each idle tick does no speed sampling work beyond two atomic swaps.
+- Completed transfers no longer update `runtimeState` individually: `recordTransfer` adds the transferred bytes to `pendingTotalBytes` and flushes them through the existing 200 ms `schedulePublish` path (`totalsDirty`), so a burst of transfers produces one `totalBytesTransferred` update per window instead of one per transfer. Zero-byte records skip the totals publish. The transfer history and log snapshot throttling is unchanged.
+- `ServerTelemetryRepositoryImpl` gained an internal secondary constructor accepting the publish `CoroutineScope` so the 200 ms coalescing can be tested with virtual time; the public `@Inject` constructor keeps the production scope.
+- Showcase site and mockup copy updated to describe adaptive telemetry instead of a low-latency Wi-Fi mode (`site/index.html`, regenerated `site/fr.html`, `scripts/build_site.py`, `docs/mockups/generate_mockups.py`, `docs/mockups/nocturne-mockup.html`).
+- Verification (JVM, no device):
+  - `./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --no-daemon`: BUILD SUCCESSFUL.
+  - 47 JVM tests in 9 suites, 0 failures — 15 new tests: `ServerTelemetryRepositoryImplTest` (7: 200 ms total-bytes batching, transfers arriving mid-window flushed together and next window starts fresh, batched log publishing, elapsed-time speed scaling, idle→active wake-up, log/transfer wake-ups, timeout returning false), `TelemetrySchedulerTest` (4: active cadence, idle cadence, deadline capping, long-duration cap) and `ServerPerformanceLocksTest` (4: idempotent acquire with partial lock + timeout, single release, no release when unheld, null `PowerManager`).
+  - `./gradlew lintDebug`: 0 errors, 69 warnings (the first combined run hit a transient Android Lint Kotlin FIR analysis crash on `SafAndServiceInstrumentedTest.kt`; an immediate `lintDebug` rerun and the full combined rerun both succeeded). `./gradlew compileDebugAndroidTestKotlin`: BUILD SUCCESSFUL.
+  - Debug APK: 70,579,555 bytes, `versionCode 11`, `versionName 1.0.10` (confirmed with `aapt2 dump badging`), SHA-256 `6882EE20372A4EB41D9403856BE9905E69BF35A1BFAAB1B3AB914D1682A00BC3`. Unsigned R8 release APK: 10,490,588 bytes, SHA-256 `BD63E5341A8E045038A80EDFAE847044E373968D79B926A24A73C2E630BFE6C4`.
+  - `scripts/build_site.py --check` and `scripts/validate_site.py` pass after the copy update.
+- Not verified on a device: no ADB device or emulator was attached, so actual wake-up counts, battery drain, screen-off long-transfer stability, speed accuracy under delayed ticks, Macrobenchmark and Perfetto traces were not measured; the −90 % idle wake-up reduction is derived from the scheduler code and unit tests, not from on-device profiling. No signed `1.0.10` release APK was produced because the release keystore is not available locally; the published release and downloadable APK remain `1.0.8`.

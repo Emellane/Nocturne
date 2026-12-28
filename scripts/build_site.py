@@ -198,8 +198,8 @@ rep('<li>Self-signed TLS certificate controls</li>', '<li>Contrôle du certifica
 rep('<li>Brute-force guard after repeated failures</li>', '<li>Blocage après des échecs répétés</li>')
 
 rep('<h3>Automation &amp; background service</h3>', '<h3>Automatisation et service d’arrière-plan</h3>')
-rep('<p>mDNS / Bonjour announces the server on your Wi-Fi, low-latency mode keeps transfers responsive and idle auto-stop saves battery. A foreground service with persistent notification keeps it alive screen-off.</p>',
-    '<p>mDNS / Bonjour annonce le serveur sur votre Wi-Fi, le mode faible latence garde les transferts réactifs et l’arrêt auto en cas d’inactivité économise la batterie. Un service de premier plan avec notification persistante le maintient actif écran éteint.</p>')
+rep('<p>mDNS / Bonjour announces the server on your Wi-Fi, telemetry adapts to activity and idle auto-stop saves battery. A foreground service with persistent notification keeps it alive screen-off.</p>',
+    '<p>mDNS / Bonjour annonce le serveur sur votre Wi-Fi, la télémétrie s’adapte à l’activité et l’arrêt auto en cas d’inactivité économise la batterie. Un service de premier plan avec notification persistante le maintient actif écran éteint.</p>')
 rep('<li>mDNS discovery &amp; idle auto-stop</li>', '<li>Découverte mDNS et arrêt auto en cas d’inactivité</li>')
 rep('<li>Persistent notification + quick-settings tile</li>', '<li>Notification persistante + tuile d’accès rapide</li>')
 rep('<li>1.0.8: lazy lists, isolated telemetry, R8</li>', '<li>1.0.8&nbsp;: listes paresseuses, télémétrie isolée, R8</li>')

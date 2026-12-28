@@ -12,10 +12,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.quicksettings.TileService
 import androidx.core.app.NotificationCompat
 import com.droidserver.pro.R
@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -48,9 +47,10 @@ import javax.inject.Inject
  * SFTP, FTPS et FTP actifs lorsque l'application passe en arrière-plan.
  *
  * Intègre :
- * - Maintien CPU (WakeLock) + Wi-Fi haute performance (WIFI_MODE_FULL_LOW_LATENCY) optionnel.
+ * - Maintien CPU optionnel (WakeLock partiel, sans WifiLock basse latence).
  * - Annonce mDNS / Bonjour automatique via NsdManager.
- * - Minuteur d'arrêt automatique après inactivité pour économiser la batterie.
+ * - Boucle de télémétrie adaptative (1 s en activité, jusqu'à 10 s au repos, réveil
+ *   immédiat sur signal d'activité) et minuteur d'arrêt automatique après inactivité.
  * - Synchronisation automatique avec la tuile Paramètres Rapides Android.
  */
 @AndroidEntryPoint
@@ -65,8 +65,9 @@ class FileServerForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var telemetryJob: Job? = null
-    private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
+    private val performanceLocks by lazy {
+        ServerPerformanceLocks(getSystemService(Context.POWER_SERVICE) as? PowerManager)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -223,21 +224,26 @@ class FileServerForegroundService : Service() {
     private fun startTelemetryLoop() {
         telemetryJob?.cancel()
         telemetryJob = serviceScope.launch {
+            val startedElapsedMillis = SystemClock.elapsedRealtime()
             var lastActivityMillis = System.currentTimeMillis()
-            var ipRefreshTick = 0
+            var lastSampleElapsedMillis = startedElapsedMillis - TelemetryScheduler.ACTIVE_INTERVAL_MS
+            var lastIpRefreshElapsedMillis = startedElapsedMillis
             var cachedIp = networkMonitor.getLocalIpv4Address()
             while (isActive) {
-                delay(1000L)
-                val (upBps, downBps) = telemetryRepository.drainAndSampleSpeeds()
+                val nowElapsedMillis = SystemClock.elapsedRealtime()
+                val elapsedMillis = nowElapsedMillis - lastSampleElapsedMillis
+                lastSampleElapsedMillis = nowElapsedMillis
+                val (upBps, downBps) = telemetryRepository.drainAndSampleSpeeds(elapsedMillis)
                 val activeConn = sftpEngine.activeSessions + ftpEnginesManager.activeSessions
-                if (++ipRefreshTick >= 10) {
+                if (nowElapsedMillis - lastIpRefreshElapsedMillis >= IP_REFRESH_INTERVAL_MS) {
                     cachedIp = networkMonitor.getLocalIpv4Address()
-                    ipRefreshTick = 0
+                    lastIpRefreshElapsedMillis = nowElapsedMillis
                 }
                 val ip = cachedIp
 
                 val now = System.currentTimeMillis()
-                if (activeConn > 0 || upBps > 0L || downBps > 0L) {
+                val busy = activeConn > 0 || upBps > 0L || downBps > 0L
+                if (busy) {
                     lastActivityMillis = now
                 }
 
@@ -264,6 +270,15 @@ class FileServerForegroundService : Service() {
                         break
                     }
                 }
+
+                // Attente adaptative, réveillée immédiatement par toute activité réseau
+                val delayMillis = TelemetryScheduler.nextDelayMillis(
+                    nowMillis = now,
+                    busy = busy,
+                    lastActivityMillis = lastActivityMillis,
+                    idleAutoStopMinutes = idleMinutes
+                )
+                telemetryRepository.awaitActivitySignal(delayMillis)
             }
         }
     }
@@ -309,34 +324,11 @@ class FileServerForegroundService : Service() {
     }
 
     private fun acquirePerformanceLocks() {
-        if (wakeLock?.isHeld != true) {
-            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DroidServerPro::ServerLock")?.apply {
-                setReferenceCounted(false)
-                // Timeout de sécurité de 4 heures pour éviter un maintien infini
-                acquire(4 * 60 * 60 * 1000L)
-            }
-        }
-        if (wifiLock?.isHeld != true) {
-            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            wifiLock = runCatching {
-                wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "DroidServerPro::WifiLock")?.apply {
-                    setReferenceCounted(false)
-                    acquire()
-                }
-            }.getOrNull()
-        }
+        performanceLocks.acquire()
     }
 
     private fun releasePerformanceLocks() {
-        runCatching {
-            if (wakeLock?.isHeld == true) wakeLock?.release()
-        }
-        wakeLock = null
-        runCatching {
-            if (wifiLock?.isHeld == true) wifiLock?.release()
-        }
-        wifiLock = null
+        performanceLocks.release()
     }
 
     private fun requestQuickTileRefresh() {
@@ -439,5 +431,6 @@ class FileServerForegroundService : Service() {
         const val NOTIFICATION_ID = 1001
         const val ACTION_START = "com.droidserver.pro.action.START"
         const val ACTION_STOP = "com.droidserver.pro.action.STOP"
+        private const val IP_REFRESH_INTERVAL_MS = 10_000L
     }
 }

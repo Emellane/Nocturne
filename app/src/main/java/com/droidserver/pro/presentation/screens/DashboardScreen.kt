@@ -716,11 +716,11 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Automatisation, découverte mDNS & performance Wi-Fi
+        // 5. Automatisation, découverte mDNS & performance
         ProCard {
             ProSectionHeader(
                 title = "Automatisation & performance",
-                subtitle = "mDNS · Wi-Fi faible latence · arrêt auto",
+                subtitle = "mDNS · télémétrie adaptative · arrêt auto",
                 icon = Icons.Default.Bolt,
                 iconTint = EmeraldActive
             )
@@ -736,8 +736,8 @@ fun DashboardScreen(
                 )
 
                 ProToggleTile(
-                    title = "Maintien actif (CPU + Wi-Fi)",
-                    subtitle = "Évite les coupures écran éteint (WakeLock + WifiLock)",
+                    title = "Maintien actif (CPU)",
+                    subtitle = "Empêche la veille du CPU écran éteint (WakeLock partiel)",
                     checked = state.config.keepAwakeDuringTransfers,
                     enabled = !isRunning,
                     accent = EmeraldActive,

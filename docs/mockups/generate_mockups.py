@@ -615,10 +615,10 @@ def dashboard_inner() -> str:
 
     automation = f"""
 <div class="card">
-  {section_header('bolt', 'mint', 'Automatisation & performance', 'mDNS · Wi-Fi faible latence · arrêt auto')}
+  {section_header('bolt', 'mint', 'Automatisation & performance', 'mDNS · télémétrie adaptative · arrêt auto')}
   <div class="col" style="gap:8px">
     {toggle_tile('Découverte mDNS / Bonjour', 'Annonce SFTP/FTPS automatiquement sur le Wi-Fi local', True, 'sky', False)}
-    {toggle_tile('Maintien actif (CPU + Wi-Fi)', 'Évite les coupures écran éteint (WakeLock + WifiLock)', True, 'mint', False)}
+    {toggle_tile('Maintien actif (CPU)', 'Empêche la veille du CPU écran éteint (WakeLock partiel)', True, 'mint', False)}
     <div class="idlebox">
       <div class="col" style="gap:2px">
         <div class="t b-med c-text" style="font-weight:500">Arrêt automatique</div>
