@@ -19,8 +19,8 @@ android {
         applicationId = "com.droidserver.pro"
         minSdk = 34 // Android 14 minimum requis
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport(this)

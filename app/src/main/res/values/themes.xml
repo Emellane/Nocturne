@@ -9,4 +9,12 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <!-- Splash système (Android 12+) : fond identique au canvas de l'app, icône transparente.
+         L'animation « Mosaïque qui s'assemble » est jouée par NocturneSplashOverlay. -->
+    <style name="Theme.DroidServerPro.Splash" parent="Theme.DroidServerPro">
+        <item name="android:windowSplashScreenBackground">#16171B</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
 </resources>

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +71,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.droidserver.pro.R
 import com.droidserver.pro.domain.model.ServerLifecycleStatus
 import com.droidserver.pro.domain.security.OpenSshPublicKeyParser
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +82,7 @@ import com.droidserver.pro.presentation.screens.DashboardScreen
 import com.droidserver.pro.presentation.screens.LogsScreen
 import com.droidserver.pro.presentation.screens.SecurityScreen
 import com.droidserver.pro.presentation.screens.StorageAndTransfersScreen
+import com.droidserver.pro.presentation.splash.NocturneSplashOverlay
 import com.droidserver.pro.presentation.theme.AmberWarn
 import com.droidserver.pro.presentation.theme.BorderDark
 import com.droidserver.pro.presentation.theme.CanvasDark
@@ -109,6 +113,9 @@ class MainActivity : ComponentActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Quitte le thème de splash (icône transparente, fond #16171B) avant de créer la fenêtre :
+        // l'animation d'ouverture Compose prend le relais sur le même fond.
+        setTheme(R.style.Theme_DroidServerPro)
         // Edge-to-edge explicite : barres système transparentes, icônes claires sur fond noir.
         // La TopAppBar et la barre d'onglets gèrent elles-mêmes les inserts (statut / navigation).
         enableEdgeToEdge(
@@ -116,9 +123,12 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
+        // L'icône système étant transparente, on retire le splash sans animation de sortie.
+        runCatching { splashScreen.setOnExitAnimationListener { it.remove() } }
+        val playIntro = savedInstanceState == null && animationsEnabled()
 
         setContent {
-            DroidServerTheme {
+            NocturneRoot(playIntro = playIntro) {
                 val viewModel: MainViewModel = hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 val snackbarHostState = remember { SnackbarHostState() }
@@ -430,7 +440,28 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun animationsEnabled(): Boolean = runCatching {
+        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }.getOrDefault(true)
 }
+
+@Composable
+private fun NocturneRoot(
+    playIntro: Boolean,
+    content: @Composable () -> Unit
+) {
+    DroidServerTheme {
+        var showIntro by remember { mutableStateOf(playIntro) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            content()
+            if (showIntro) {
+                NocturneSplashOverlay(onFinished = { showIntro = false })
+            }
+        }
+    }
+}
+
 @Composable
 private fun StatusPill(
     runtime: RuntimeUi,

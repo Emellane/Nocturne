@@ -1,8 +1,20 @@
 # Changelog
 
-All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9`, `1.0.10` and `1.0.11` are in the repository (the release signing key is not available locally, so no signed APK has been produced for them); earlier entries are reconstructed from the repository history.
+All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` to `1.0.12` are in the repository (the release signing key is not available locally, so no signed APK has been produced for them); earlier entries are reconstructed from the repository history.
 
 ## [Unreleased]
+
+## [1.0.12] - 2026-12-29
+
+### Added
+
+- Opening animation "Mosaïque qui s'assemble" on cold start: the transparent Android 12+ system splash on the `#16171B` canvas hands over seamlessly to a Compose overlay that fades in a soft radial halo, reveals the 136 cubes of the mint up arrow and periwinkle down arrow in diagonal waves (left arrow first, then right), sends a single light pulse up the mint arrow and down the blue arrow, fades in the "Nocturne" wordmark, and crossfades into the real UI in about 1.06 s.
+- The overlay blocks touches while visible, is skipped on configuration changes and when system animations are disabled (`animator_duration_scale = 0`), and is driven by a pure Kotlin timeline (`SplashMosaicSpec`) covered by JVM tests.
+
+### Changed
+
+- `MainActivity` now launches with the `Theme.DroidServerPro.Splash` window theme, restores `Theme.DroidServerPro` in `onCreate` and removes the system splash without an exit animation so the Compose mosaic starts on the same dark canvas.
+- Regression tests for the splash geometry, diagonal wave delays, pulse direction and animation timeline (71 tests across 13 suites, up from 66 across 12).
 
 ## [1.0.11] - 2026-12-28
 

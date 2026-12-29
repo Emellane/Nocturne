@@ -50,7 +50,7 @@ Every change to the app increments the version **before** building:
 - dedicated script: `python scripts/bump_version.py` (prints the new version and the recommended APK name `nocturne-<versionName>-debug.apk`);
 - the APK is delivered and stored as `nocturne-<versionName>-debug.apk` (the previous version file is removed from the share folder).
 
-Current version: **1.0.11** (`versionCode = 12`). The latest published GitHub release and signed APK remain **1.0.8**.
+Current version: **1.0.12** (`versionCode = 13`). The latest published GitHub release and signed APK remain **1.0.8**.
 
 ## 3. Signed Release Build
 

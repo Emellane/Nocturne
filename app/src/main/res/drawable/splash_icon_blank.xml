@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Emellane -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Icône de splash volontairement transparente : le fond #16171B du splash système
+     enchaîne sans rupture sur l'animation Compose « Mosaïque qui s'assemble ».
+     Format 200dp pour rester sous la limite lint VectorRaster (sans effet visuel, le
+     système centre et met à l'échelle l'icône dans son emplacement de 288dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M0,0h200v200h-200z" />
+</vector>
