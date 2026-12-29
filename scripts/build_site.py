@@ -94,8 +94,8 @@ rep('''          <span>Download</span>
 rep('aria-label="Open navigation"', 'aria-label="Ouvrir la navigation"')
 
 # ---------------------------------------------------------------- hero
-rep('<span class="pill pill-mint"><span class="dot"></span> v1.0.8 released · Android 14+</span>',
-    '<span class="pill pill-mint"><span class="dot"></span> v1.0.8 disponible · Android 14+</span>')
+rep('<span class="pill pill-mint"><span class="dot"></span> v1.0.12 released · Android 14+</span>',
+    '<span class="pill pill-mint"><span class="dot"></span> v1.0.12 disponible · Android 14+</span>')
 rep('<p class="eyebrow">Android · FTP / FTPS / SFTP server</p>',
     '<p class="eyebrow">Android · serveur FTP / FTPS / SFTP</p>')
 rep('<h1 id="hero-title">Your phone,<br><span class="grad">a private file server.</span></h1>',
@@ -106,9 +106,9 @@ rep('''            Nocturne turns your Android phone into a local <strong>SFTP</
     '''            Nocturne transforme votre téléphone Android en serveur local <strong>SFTP</strong>, <strong>FTPS explicite</strong> et
             <strong>FTP</strong> — le tout dans une console Material 3 sombre aux teintes ardoise. Développé en Kotlin et
             Jetpack Compose sur le Storage Access Framework. <strong>Aucun accès root requis.</strong>''')
-rep('''              Download 1.0.8
+rep('''              Download 1.0.12
               <span class="btn-meta">10.0 MB</span>''',
-    '''              Télécharger 1.0.8
+    '''              Télécharger 1.0.12
               <span class="btn-meta">10.0 MB</span>''')
 rep('''              See it in action
               <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>''',
@@ -154,7 +154,7 @@ rep('<span class="stat-d">Scoped storage via SAF</span>', '<span class="stat-d">
 rep('<span class="stat-t">local to your network</span>', '<span class="stat-t">local à votre réseau</span>')
 rep('<span class="stat-d">No cloud, no account</span>', '<span class="stat-d">Aucun cloud, aucun compte</span>')
 rep('<span class="stat-t">signed release APK</span>', '<span class="stat-t">APK de version signé</span>')
-rep('<span class="stat-d">R8 minified · v1.0.8</span>', '<span class="stat-d">Minifié avec R8 · v1.0.8</span>')
+rep('<span class="stat-d">R8 minified · v1.0.12</span>', '<span class="stat-d">Minifié avec R8 · v1.0.12</span>')
 
 # ---------------------------------------------------------------- features
 rep('<p class="eyebrow">Features</p>', '<p class="eyebrow">Fonctionnalités</p>')
@@ -202,7 +202,7 @@ rep('<p>mDNS / Bonjour announces the server on your Wi-Fi, telemetry adapts to a
     '<p>mDNS / Bonjour annonce le serveur sur votre Wi-Fi, la télémétrie s’adapte à l’activité et l’arrêt auto en cas d’inactivité économise la batterie. Un service de premier plan avec notification persistante le maintient actif écran éteint.</p>')
 rep('<li>mDNS discovery &amp; idle auto-stop</li>', '<li>Découverte mDNS et arrêt auto en cas d’inactivité</li>')
 rep('<li>Persistent notification + quick-settings tile</li>', '<li>Notification persistante + tuile d’accès rapide</li>')
-rep('<li>1.0.8: lazy lists, isolated telemetry, R8</li>', '<li>1.0.8&nbsp;: listes paresseuses, télémétrie isolée, R8</li>')
+rep('<li>1.0.12: mosaic splash, SAF and protocol hardening</li>', '<li>1.0.12&nbsp;: splash mosaïque, durcissement SAF et protocoles</li>')
 
 # ---------------------------------------------------------------- screenshots
 rep('<p class="eyebrow">Product tour</p>', '<p class="eyebrow">Visite du produit</p>')
@@ -327,15 +327,15 @@ rep('<span class="stack-v">Shrinking &amp; startup performance</span>', '<span c
 
 rep('<div class="specs-bar" aria-label="Build facts">', '<div class="specs-bar" aria-label="Données de build">')
 rep('<span><em>Target</em> SDK 35</span>', '<span><em>Cible</em> SDK 35</span>')
-rep('<span class="release-tag">New in 1.0.8</span>', '<span class="release-tag">Nouveau dans la 1.0.8</span>')
-rep('<p>Isolated telemetry recomposition so the dashboard no longer redraws the whole screen, lazy lists and a cached SAF file browser, plus a minified R8 release build with a baseline profile. The APK drops to roughly 10 MB.</p>',
-    '<p>Recomposition isolée de la télémétrie pour que le tableau de bord ne redessine plus tout l’écran, listes paresseuses et navigateur de fichiers SAF mis en cache, plus une version release minifiée par R8 avec un baseline profile. L’APK passe à environ 10 Mo.</p>')
+rep('<span class="release-tag">New in 1.0.12</span>', '<span class="release-tag">Nouveau dans la 1.0.12</span>')
+rep('<p>A "mosaic that assembles" opening animation on cold start, plus hardened Storage Access Framework moves and imports, FTP/FTPS resume, credential and keystore checks since 1.0.8. The minified R8 release APK stays around 10 MB.</p>',
+    '<p>Une animation d’ouverture « mosaïque qui s’assemble » au démarrage à froid, plus le durcissement des déplacements et imports via le Storage Access Framework, de la reprise FTP/FTPS et des contrôles d’identifiants et de keystore depuis la 1.0.8. L’APK de version minifié par R8 reste autour de 10 Mo.</p>')
 
 # ---------------------------------------------------------------- download
 rep('<p class="eyebrow">Download</p>', '<p class="eyebrow">Téléchargement</p>')
 rep('<h2>Take Nocturne for a spin.</h2>', '<h2>Essayez Nocturne.</h2>')
-rep('<p class="section-lead">Version 1.0.8 — signed release APK for Android 14 and newer. Everything runs on your phone and your local network.</p>',
-    '<p class="section-lead">Version 1.0.8 — APK de version signé pour Android 14 et plus récent. Tout fonctionne sur votre téléphone et votre réseau local.</p>')
+rep('<p class="section-lead">Version 1.0.12 — signed release APK for Android 14 and newer. Everything runs on your phone and your local network.</p>',
+    '<p class="section-lead">Version 1.0.12 — APK de version signé pour Android 14 et plus récent. Tout fonctionne sur votre téléphone et votre réseau local.</p>')
 rep('''              Download APK
               <span class="btn-meta">10.0 MB</span>''',
     '''              Télécharger l’APK
@@ -352,9 +352,9 @@ rep('''                <strong>Uninstall an existing debug build</strong>
     '''                <strong>Désinstallez une éventuelle version debug</strong>
                 <p>L’APK de version est signé avec sa propre clé de release et ne peut pas être installé par-dessus la version debug. La désinstallation réinitialise les paramètres de l’application.</p>''')
 rep('''                <strong>Download the APK on the phone</strong>
-                <p>Open the GitHub release page, download <code>nocturne-1.0.8-release.apk</code>, then allow installation from that source when prompted.</p>''',
+                <p>Open the GitHub release page, download <code>nocturne-1.0.12-release.apk</code>, then allow installation from that source when prompted.</p>''',
     '''                <strong>Téléchargez l’APK sur le téléphone</strong>
-                <p>Ouvrez la page de version GitHub, téléchargez <code>nocturne-1.0.8-release.apk</code>, puis autorisez l’installation depuis cette source lorsque cela vous est demandé.</p>''')
+                <p>Ouvrez la page de version GitHub, téléchargez <code>nocturne-1.0.12-release.apk</code>, puis autorisez l’installation depuis cette source lorsque cela vous est demandé.</p>''')
 rep('''                <strong>Start the server and connect</strong>
                 <p>Pick a shared folder, start the server, then copy the <code>sftp</code> command or scan the QR code from a computer on the same Wi-Fi.</p>''',
     '''                <strong>Démarrez le serveur et connectez-vous</strong>
@@ -364,9 +364,9 @@ rep('<span>Release APK · Android 14+</span>', '<span>APK de version · Android 
 rep('<div><dt>Package</dt><dd><code>com.droidserver.pro</code></dd></div>', '<div><dt>Package</dt><dd><code>com.droidserver.pro</code></dd></div>')
 rep('<div><dt>Min. Android</dt><dd>Android 14 · API 34</dd></div>', '<div><dt>Android minimum</dt><dd>Android 14 · API 34</dd></div>')
 rep('<div><dt>Target SDK</dt><dd>API 35</dd></div>', '<div><dt>SDK cible</dt><dd>API 35</dd></div>')
-rep('<div><dt>File size</dt><dd>10,492,943 bytes</dd></div>', '<div><dt>Taille du fichier</dt><dd>10&nbsp;492&nbsp;943 octets</dd></div>')
-rep('<button class="copy-btn" type="button" data-copy="a74a1d0e842d869dacfb9c616d8ec359adf6c3d75c733c2755e131ed98da3f30" data-label="Copy checksum" aria-label="Copy SHA-256 checksum">',
-    '<button class="copy-btn" type="button" data-copy="a74a1d0e842d869dacfb9c616d8ec359adf6c3d75c733c2755e131ed98da3f30" data-label="Copier la somme de contrôle" aria-label="Copier la somme de contrôle SHA-256">')
+rep('<div><dt>File size</dt><dd>10,525,767 bytes</dd></div>', '<div><dt>Taille du fichier</dt><dd>10&nbsp;525&nbsp;767 octets</dd></div>')
+rep('<button class="copy-btn" type="button" data-copy="4e2c0c3788e73d5a8dbbaec45052cadd704eda113eb2270d62d8ab744299bba6" data-label="Copy checksum" aria-label="Copy SHA-256 checksum">',
+    '<button class="copy-btn" type="button" data-copy="4e2c0c3788e73d5a8dbbaec45052cadd704eda113eb2270d62d8ab744299bba6" data-label="Copier la somme de contrôle" aria-label="Copier la somme de contrôle SHA-256">')
 rep('''            View repository on GitHub
             <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg>''',
     '''            Voir le dépôt sur GitHub
@@ -425,12 +425,12 @@ rep('''        <h4>Explore</h4>
         <a href="#faq">FAQ</a>''')
 rep('''        <h4>Project</h4>
         <a href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">GitHub repository</a>
-        <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">Release v1.0.8</a>
+        <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.12" target="_blank" rel="noopener">Release v1.0.12</a>
         <a href="https://github.com/Emellane/Nocturne#screenshots" target="_blank" rel="noopener">README gallery</a>
         <a href="#download">Download APK</a>''',
     '''        <h4>Projet</h4>
         <a href="https://github.com/Emellane/Nocturne" target="_blank" rel="noopener">Dépôt GitHub</a>
-        <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.8" target="_blank" rel="noopener">Version v1.0.8</a>
+        <a href="https://github.com/Emellane/Nocturne/releases/tag/v1.0.12" target="_blank" rel="noopener">Version v1.0.12</a>
         <a href="https://github.com/Emellane/Nocturne#screenshots" target="_blank" rel="noopener">Galerie du README</a>
         <a href="#download">Télécharger l’APK</a>''')
 rep('<span>© 2026 Nocturne · Public repository on GitHub.</span>',

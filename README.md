@@ -127,7 +127,7 @@ Every application change bumps the version **before** building:
 - each APK is delivered as `nocturne-<versionName>-debug.apk`, and the previous version's APK is removed from the shared folder;
 - user-visible changes are recorded under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md) and moved to the new version when it is released.
 
-Current version: **1.0.12** (`versionCode = 13`). The latest published GitHub release and downloadable APK remain **1.0.8**, the most recent signed release.
+Current version: **1.0.12** (`versionCode = 13`). The latest published GitHub release ships **1.0.12** as a signed APK (`nocturne-1.0.12-release.apk`).
 
 ## Signed Release Build
 

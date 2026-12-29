@@ -47,8 +47,8 @@ HREFLANG = {"en": BASE, "fr": BASE + "fr.html", "x-default": BASE}
 EXPECTED_EXTERNAL = {
     "https://github.com/Emellane/Nocturne",
     "https://github.com/Emellane/Nocturne#screenshots",
-    "https://github.com/Emellane/Nocturne/releases/download/v1.0.8/nocturne-1.0.8-release.apk",
-    "https://github.com/Emellane/Nocturne/releases/tag/v1.0.8",
+    "https://github.com/Emellane/Nocturne/releases/download/v1.0.12/nocturne-1.0.12-release.apk",
+    "https://github.com/Emellane/Nocturne/releases/tag/v1.0.12",
 }
 VOID = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",

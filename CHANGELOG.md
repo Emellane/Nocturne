@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. Only `1.0.8` currently has a published GitHub release with a signed APK; `1.0.9` to `1.0.12` are in the repository (the release signing key is not available locally, so no signed APK has been produced for them); earlier entries are reconstructed from the repository history.
+All notable changes to Nocturne are documented in this file. The project uses `MAJOR.MINOR.PATCH` version names with an integer `versionCode` that increments on every application revision. `1.0.8` and `1.0.12` have published GitHub releases with signed APKs; `1.0.9` to `1.0.11` are in the repository without a signed release APK. Earlier entries are reconstructed from the repository history.
 
 ## [Unreleased]
 
